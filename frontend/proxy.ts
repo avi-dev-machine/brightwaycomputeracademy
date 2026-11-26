@@ -82,11 +82,12 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/student", request.url));
   }
 
-  // Fee Admin (ADMIN) can access /admin/fees (Monthly Fee & Bill Management) and /admin/absences (Monthly Absence Tracker)
+  // Fee Admin (ADMIN) can access /admin/fees (Monthly Fee & Bill Management), /admin/absences (Monthly Absence Tracker), and /admin/settings (Account & Password Security)
   if (isAdminRoute && isRestrictedAdmin) {
     if (
       !pathname.startsWith("/admin/fees") &&
-      !pathname.startsWith("/admin/absences")
+      !pathname.startsWith("/admin/absences") &&
+      !pathname.startsWith("/admin/settings")
     ) {
       return NextResponse.redirect(new URL("/admin/fees", request.url));
     }

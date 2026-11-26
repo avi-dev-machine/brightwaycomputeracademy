@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useToast } from "@/components/ui/toast";
+import { useAuth } from "@/providers/auth-provider";
 
 interface AdminUserItem {
   id: string;
@@ -59,6 +60,13 @@ interface ActivityLogItem {
 export default function SuperAdminSettingsPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "SUPER_ADMIN";
+
+  // Self password change form (available to both Fee Admin & Super Admin)
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [isChangingSelfPwd, setIsChangingSelfPwd] = useState(false);
 
   // Section 3: Create Fee Admin Form
   const [fullName, setFullName] = useState("");
@@ -75,11 +83,13 @@ export default function SuperAdminSettingsPage() {
     queryKey: ["admin", "users"],
     queryFn: () =>
       api.get<AdminUserItem[] | { items: AdminUserItem[] }>("/v1/admin/admins"),
+    enabled: isSuperAdmin,
   });
 
   const { data: settings } = useQuery<SystemSettingsData>({
     queryKey: ["admin", "settings"],
     queryFn: () => api.get<SystemSettingsData>("/v1/admin/settings"),
+    enabled: isSuperAdmin,
   });
 
   const { data: logsData } = useQuery<
@@ -90,7 +100,123 @@ export default function SuperAdminSettingsPage() {
       api.get<ActivityLogItem[] | { items: ActivityLogItem[] }>(
         "/v1/admin/activity-logs?limit=60"
       ),
+    enabled: isSuperAdmin,
   });
+
+  const handleSelfPasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.trim().length < 6) {
+      toast({
+        type: "error",
+        title: "Invalid Password",
+        description: "New password must be at least 6 characters.",
+      });
+      return;
+    }
+    setIsChangingSelfPwd(true);
+    try {
+      await api.post("/v1/auth/change-password", {
+        current_password: currentPassword,
+        new_password: newPassword.trim(),
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      toast({
+        type: "success",
+        title: "Password Updated",
+        description: "Your administrator password has been changed securely.",
+      });
+    } catch (err) {
+      toast({
+        type: "error",
+        title: "Password Change Failed",
+        description:
+          err instanceof Error
+            ? err.message
+            : "Current password is incorrect.",
+      });
+    } finally {
+      setIsChangingSelfPwd(false);
+    }
+  };
+
+  if (!isSuperAdmin) {
+    return (
+      <div className="space-y-6 max-w-3xl">
+        <div className="rounded-2xl bg-gradient-to-r from-[#1E3A8A] to-[#2563EB] p-6 sm:p-8 text-white shadow-lg">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-[#FBBF24]/40 px-3 py-1 text-xs font-bold text-[#FBBF24]">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Fee Admin Profile &amp; Security
+          </span>
+          <h1 className="mt-2 font-display text-2xl font-extrabold">
+            {user?.display_name} ({user?.admin_id || "ADM001"} •{" "}
+            {user?.role_label || "FEE ADMIN"})
+          </h1>
+          <p className="text-xs text-blue-100 mt-1">
+            Your Admin ID ({user?.admin_id || "ADM001"}) and Full Name (
+            {user?.display_name}) are automatically stamped on every Generalized
+            Fee Receipt you generate.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+            <KeyRound className="h-5 w-5 text-[#1E3A8A]" />
+            <div>
+              <h2 className="font-display text-base font-extrabold text-[#1E3A8A]">
+                Change Your Fee Admin Password
+              </h2>
+              <p className="text-xs text-slate-500">
+                Update your initial password assigned by the Super Admin.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSelfPasswordChange} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Current Password *
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  New Password (min 6 characters) *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={isChangingSelfPwd}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] hover:bg-slate-900 text-white px-5 py-2.5 text-xs font-extrabold cursor-pointer"
+            >
+              {isChangingSelfPwd ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <KeyRound className="h-4 w-4 text-[#FBBF24]" />
+              )}
+              <span>Update Fee Admin Password</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   const handleCreateAdmin = async (e: React.FormEvent) => {
     e.preventDefault();

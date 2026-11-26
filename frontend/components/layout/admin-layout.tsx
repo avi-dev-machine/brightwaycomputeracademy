@@ -75,9 +75,9 @@ const allNavItems = [
   },
   {
     href: "/admin/settings",
-    label: "Fee Admins, ON/OFF & Backup",
+    label: "Admin Settings & Security",
     icon: Settings,
-    superAdminOnly: true,
+    superAdminOnly: false,
   },
 ];
 
@@ -104,7 +104,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       } else if (
         isFeeAdmin &&
         !pathname.startsWith("/admin/fees") &&
-        !pathname.startsWith("/admin/absences")
+        !pathname.startsWith("/admin/absences") &&
+        !pathname.startsWith("/admin/settings")
       ) {
         router.replace("/admin/fees");
       }
