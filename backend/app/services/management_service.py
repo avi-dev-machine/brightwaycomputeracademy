@@ -99,7 +99,41 @@ class ManagementService:
             .sort([("created_at", -1)])
             .limit(max(1, min(limit, 500)))
         )
-        return rows
+        normalized: list[dict[str, Any]] = []
+        for r in rows:
+            raw_det = r.get("details")
+            if isinstance(raw_det, dict):
+                det_str = ", ".join(f"{k}={v}" for k, v in raw_det.items())
+            elif raw_det is None:
+                det_str = ""
+            else:
+                det_str = str(raw_det)
+            normalized.append(
+                {
+                    **r,
+                    "actor": str(
+                        r.get("actor")
+                        or r.get("actor_name")
+                        or r.get("actor_id")
+                        or "PUBLIC"
+                    ),
+                    "actor_admin_id": str(
+                        r.get("actor_admin_id")
+                        or r.get("actor_id")
+                        or ""
+                    ),
+                    "role": str(
+                        r.get("role")
+                        or r.get("actor_role")
+                        or "PUBLIC"
+                    ),
+                    "action": str(r.get("action") or ""),
+                    "target": str(r.get("target") or ""),
+                    "details": det_str,
+                    "created_at": str(r.get("created_at") or ""),
+                }
+            )
+        return normalized
 
     # -------------------------------------------------------------------------
     # System ON/OFF Settings

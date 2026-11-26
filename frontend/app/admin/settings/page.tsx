@@ -48,13 +48,27 @@ interface SystemSettingsData {
 
 interface ActivityLogItem {
   id: string;
-  actor: string;
+  actor?: string;
+  actor_name?: string;
   actor_admin_id?: string;
-  role: string;
+  role?: string;
+  actor_role?: string;
   action: string;
   target: string;
-  details: string;
+  details?: string | Record<string, unknown>;
   created_at: string;
+}
+
+function formatLogDetails(val: unknown): string {
+  if (val === null || val === undefined) return "";
+  if (typeof val === "string") return val;
+  if (typeof val === "number" || typeof val === "boolean") return String(val);
+  if (typeof val === "object") {
+    const entries = Object.entries(val as Record<string, unknown>);
+    if (entries.length === 0) return "";
+    return entries.map(([k, v]) => `${k}=${String(v ?? "")}`).join(", ");
+  }
+  return String(val);
 }
 
 export default function SuperAdminSettingsPage() {
@@ -762,22 +776,26 @@ export default function SuperAdminSettingsPage() {
                 logs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50">
                     <td className="py-2.5 px-4 font-mono text-[11px] text-slate-500">
-                      {log.created_at?.slice(0, 19).replace("T", " ")}
+                      {String(log.created_at || "").slice(0, 19).replace("T", " ")}
                     </td>
                     <td className="py-2.5 px-4 font-mono font-bold text-[#1E3A8A]">
-                      {log.actor}{" "}
-                      {log.actor_admin_id ? `(${log.actor_admin_id})` : ""}
+                      {String(log.actor || log.actor_name || "PUBLIC")}{" "}
+                      {log.actor_admin_id ? `(${String(log.actor_admin_id)})` : ""}
                     </td>
-                    <td className="py-2.5 px-4 font-bold">{log.role}</td>
+                    <td className="py-2.5 px-4 font-bold">
+                      {String(log.role || log.actor_role || "PUBLIC")}
+                    </td>
                     <td className="py-2.5 px-4">
                       <span className="rounded-md bg-blue-50 text-[#2563EB] px-2 py-0.5 font-mono font-bold">
-                        {log.action}
+                        {String(log.action || "")}
                       </span>
                     </td>
                     <td className="py-2.5 px-4 font-mono font-bold">
-                      {log.target}
+                      {formatLogDetails(log.target)}
                     </td>
-                    <td className="py-2.5 px-4 text-slate-600">{log.details}</td>
+                    <td className="py-2.5 px-4 text-slate-600">
+                      {formatLogDetails(log.details)}
+                    </td>
                   </tr>
                 ))
               )}
