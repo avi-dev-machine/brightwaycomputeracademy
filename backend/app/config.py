@@ -43,10 +43,13 @@ class Settings(BaseSettings):
     payment_provider: Literal["razorpay", "mock"] | None = None
     razorpay_key_id: str = ""
     razorpay_key_secret: SecretStr = SecretStr("")
-    razorpay_webhook_secret: SecretStr = SecretStr("whsec_brightway_test_2026")
+    razorpay_webhook_secret: SecretStr = SecretStr("")
     razorpay_api_base: str = "https://api.razorpay.com/v1"
 
-    whatsapp_provider: Literal["meta", "fast2sms"] = "meta"
+    whatsapp_provider: Literal["openwa", "meta", "fast2sms"] = "openwa"
+    openwa_base_url: str = "http://localhost:2785"
+    openwa_api_key: SecretStr = SecretStr("")
+    openwa_session_id: str = "default"
     whatsapp_access_token: SecretStr = SecretStr("")
     whatsapp_phone_number_id: str = ""
     whatsapp_template_fee_reminder: str = ""
@@ -57,10 +60,13 @@ class Settings(BaseSettings):
     whatsapp_api_version: str = "v21.0"
     whatsapp_template_language: str = "en"
 
-    sms_provider: Literal["fast2sms"] | None = None
+    sms_provider: Literal["fast2sms"] | None = "fast2sms"
     sms_provider_api_key: SecretStr = SecretStr("")
     sms_sender_id: str = "BRGHTW"
     email_api_key: SecretStr = SecretStr("")
+    email_from: str = "Brightway Computer Education <onboarding@resend.dev>"
+    institute_contact_number: str = "8013554924"
+    institute_contact_email: str = "rgycsm.kolkata@gmail.com"
 
     storage_backend: Literal["supabase", "local"] | None = "local"
     local_storage_dir: str = ".storage"

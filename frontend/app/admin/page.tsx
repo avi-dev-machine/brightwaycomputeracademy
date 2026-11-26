@@ -441,21 +441,127 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Toggle PAID / UNPAID for the active month
+  // Mandatory Generalized Bill Form Modal State (whenever UNPAID -> PAID is clicked)
+  const [billingStudent, setBillingStudent] = useState<StudentRow | null>(null);
+  const [billAmount, setBillAmount] = useState("600");
+  const [billDiscount, setBillDiscount] = useState("0");
+  const [billAdmissionFees, setBillAdmissionFees] = useState("0");
+  const [billExamFees, setBillExamFees] = useState("0");
+  const [billProspectusFees, setBillProspectusFees] = useState("0");
+  const [billPaymentMode, setBillPaymentMode] = useState("CASH");
+  const [billPaymentDate, setBillPaymentDate] = useState(
+    new Date().toISOString().slice(0, 10)
+  );
+  const [billReference, setBillReference] = useState("");
+  const [billRemarks, setBillRemarks] = useState("");
+  const [isSubmittingBill, setIsSubmittingBill] = useState(false);
+
+  const openMandatoryBillModal = (st: StudentRow) => {
+    setBillingStudent(st);
+    setBillAmount(String(st.monthly_fee ?? 600));
+    setBillDiscount("0");
+    setBillAdmissionFees("0");
+    setBillExamFees("0");
+    setBillProspectusFees("0");
+    setBillPaymentMode("CASH");
+    setBillPaymentDate(new Date().toISOString().slice(0, 10));
+    setBillReference("");
+    setBillRemarks("");
+  };
+
+  const handleSubmitMandatoryBill = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!billingStudent) return;
+    const tuition = Number(billAmount) || 0;
+    const adm = Number(billAdmissionFees) || 0;
+    const exam = Number(billExamFees) || 0;
+    const prosp = Number(billProspectusFees) || 0;
+    const disc = Number(billDiscount) || 0;
+    const totalPaid = Math.max(0, tuition + adm + exam + prosp - disc);
+
+    if (totalPaid <= 0) {
+      toast({
+        type: "error",
+        title: "Mandatory Bill Amount Required",
+        description: "Total paid amount on the bill must be greater than ₹0.",
+      });
+      return;
+    }
+
+    setIsSubmittingBill(true);
+    try {
+      const res = await api.post<{
+        id: string;
+        invoice_number?: string;
+        status: string;
+        whatsapp_url?: string;
+        whatsapp_delivery_status?: string;
+      }>(`/v1/admin/students/${billingStudent.id}/fee-status`, {
+        status: "PAID",
+        month: activeMonth,
+        amount: totalPaid,
+        discount: disc,
+        admission_fees: adm,
+        tuition_fees: tuition,
+        exam_fees: exam,
+        prospectus_fees: prosp,
+        payment_date: billPaymentDate,
+        payment_mode: billPaymentMode,
+        reference: billReference.trim() || undefined,
+        remarks: billRemarks.trim() || undefined,
+      });
+
+      toast({
+        type: "success",
+        title: `Official Bill ${res.invoice_number || ""} Generated & Dispatched!`,
+        description: `${billingStudent.name} marked PAID (₹${totalPaid}). PDF Receipt & WhatsApp notification dispatched (${res.whatsapp_delivery_status || "READY"}).`,
+      });
+
+      // Automatically open WhatsApp notification if OpenWA local daemon wasn't running so the PDF link reaches the student immediately
+      if (res.whatsapp_delivery_status !== "SENT" && res.whatsapp_url) {
+        window.open(res.whatsapp_url, "_blank", "noopener,noreferrer");
+      }
+
+      setBillingStudent(null);
+      refreshAll();
+    } catch (err) {
+      toast({
+        type: "error",
+        title: "Bill Generation Failed",
+        description:
+          err instanceof Error ? err.message : "Could not submit official bill.",
+      });
+    } finally {
+      setIsSubmittingBill(false);
+    }
+  };
+
+  // Toggle PAID / UNPAID for the active month (UNPAID -> PAID mandatorily opens the Official Bill Form)
   const handleToggleFeeStatus = async (student: StudentRow) => {
-    setTogglingRowId(student.id);
     const currentStatus = student.fee_status || student.current_month_status;
-    const nextStatus = currentStatus === "PAID" ? "UNPAID" : "PAID";
+    if (currentStatus !== "PAID") {
+      // Mandatory Bill Filling Requirement whenever UNPAID -> PAID is triggered!
+      openMandatoryBillModal(student);
+      return;
+    }
+    if (
+      !window.confirm(
+        `Revert ${student.name} (${student.student_id || "No ID"}) from PAID to UNPAID for ${activeMonthLabel}?`
+      )
+    ) {
+      return;
+    }
+    setTogglingRowId(student.id);
     try {
       await api.post(`/v1/admin/students/${student.id}/fee-status`, {
-        status: nextStatus,
+        status: "UNPAID",
         month: activeMonth,
         amount: student.monthly_fee,
         payment_mode: "CASH",
       });
       toast({
         type: "success",
-        title: `Fees Marked as ${nextStatus}`,
+        title: "Fees Reverted to UNPAID",
         description: `${student.name} (${student.student_id || "No ID"}) — ${activeMonth}`,
       });
       refreshAll();
@@ -521,24 +627,42 @@ export default function AdminDashboardPage() {
       const result = await api.post<{
         whatsapp_url?: string | null;
         message: string;
-        channels: Array<{ channel: string; mailto_url?: string }>;
+        channels: Array<{
+          channel: string;
+          status?: string;
+          error?: string | null;
+          mailto_url?: string;
+        }>;
       }>("/v1/notifications/send-reminder", {
         student_id: student.student_id || student.id,
         month_year: activeMonth,
         channels: [channel],
       });
 
-      toast({
-        type: "success",
-        title: `${channel} Reminder Dispatched`,
-        description: `Sent ${activeMonth} payment reminder to ${student.name}.`,
-      });
+      const chRes = result.channels?.find((c) => c.channel === channel);
+      if (chRes && chRes.status === "FAILED" && chRes.error) {
+        toast({
+          type: "error",
+          title: `${channel} Gateway Rejected Request`,
+          description: chRes.error,
+        });
+      } else {
+        toast({
+          type: "success",
+          title: `${channel} Reminder Dispatched (${chRes?.status || "SENT"})`,
+          description: `Sent ${activeMonth} payment reminder to ${student.name}.`,
+        });
+      }
 
-      if (channel === "WHATSAPP" && result.whatsapp_url) {
+      if (
+        channel === "WHATSAPP" &&
+        chRes?.status !== "SENT" &&
+        result.whatsapp_url
+      ) {
         window.open(result.whatsapp_url, "_blank", "noopener,noreferrer");
       } else if (channel === "EMAIL") {
         const emailCh = result.channels?.find((c) => c.channel === "EMAIL");
-        if (emailCh?.mailto_url) {
+        if (emailCh?.mailto_url && emailCh.status !== "SENT") {
           window.open(emailCh.mailto_url, "_self");
         }
       }
@@ -1119,6 +1243,207 @@ export default function AdminDashboardPage() {
             </div>
           </div>
         </form>
+      )}
+
+      {/* Mandatory Official Bill Filling Modal (Triggered on UNPAID -> PAID) */}
+      {billingStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
+          <form
+            onSubmit={handleSubmitMandatoryBill}
+            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border-2 border-[#1E3A8A] space-y-4 my-8"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <span className="inline-block rounded-full bg-[#F59E0B] text-slate-950 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
+                  Mandatory Official Bill &amp; OpenWA PDF Receipt ({activeMonthLabel})
+                </span>
+                <h3 className="mt-1 text-lg font-extrabold text-[#1E3A8A]">
+                  {billingStudent.name} ({billingStudent.student_id || "No ID"} •{" "}
+                  {billingStudent.course})
+                </h3>
+                <p className="text-[11px] text-slate-600">
+                  Guardian: <strong>{billingStudent.parent_name || "Registered Guardian"}</strong> • WhatsApp:{" "}
+                  <strong className="font-mono">{billingStudent.contact_number || "Not set"}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBillingStudent(null)}
+                className="rounded-lg p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-extrabold text-[#1E3A8A] mb-1">
+                  Tuition Fees (₹) *
+                </label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  value={billAmount}
+                  onChange={(e) => setBillAmount(e.target.value)}
+                  className="w-full rounded-xl border-2 border-[#2563EB] px-3 py-2 text-xs font-extrabold text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Reg. / Admission Fees (₹)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={billAdmissionFees}
+                  onChange={(e) => setBillAdmissionFees(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Exam Fees (₹)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={billExamFees}
+                  onChange={(e) => setBillExamFees(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Prospectus Fees (₹)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={billProspectusFees}
+                  onChange={(e) => setBillProspectusFees(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Discount (₹, if applicable)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={billDiscount}
+                  onChange={(e) => setBillDiscount(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold text-emerald-800 mb-1">
+                  Total Bill Amount Paid (₹)
+                </label>
+                <div className="w-full rounded-xl border-2 border-emerald-500 bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-900">
+                  ₹
+                  {Math.max(
+                    0,
+                    (Number(billAmount) || 0) +
+                      (Number(billAdmissionFees) || 0) +
+                      (Number(billExamFees) || 0) +
+                      (Number(billProspectusFees) || 0) -
+                      (Number(billDiscount) || 0)
+                  ).toFixed(2)}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Payment Mode *
+                </label>
+                <select
+                  value={billPaymentMode}
+                  onChange={(e) => setBillPaymentMode(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-extrabold text-[#1E3A8A]"
+                >
+                  <option value="CASH">CASH</option>
+                  <option value="UPI">UPI</option>
+                  <option value="CARD">Debit / Credit Card</option>
+                  <option value="NET_BANKING">Net Banking</option>
+                  <option value="CHEQUE">Cheque / DD</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Payment Date *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={billPaymentDate}
+                  onChange={(e) => setBillPaymentDate(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Cash/Cheque/DD/Online Ref ID
+                </label>
+                <input
+                  type="text"
+                  value={billReference}
+                  onChange={(e) => setBillReference(e.target.value)}
+                  placeholder="Auto-allocated if blank"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Remarks
+                </label>
+                <input
+                  type="text"
+                  value={billRemarks}
+                  onChange={(e) => setBillRemarks(e.target.value)}
+                  placeholder="Optional receipt note"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-blue-50 border border-blue-200 p-3 text-[11px] text-[#1E3A8A]">
+              Submitting this bill allocates the next atomic invoice number (A00001..A99999 &rarr; B0001+), generates the generalized RGVCSM &amp; Brightway PDF receipt, and automatically dispatches it to{" "}
+              <strong>{billingStudent.contact_number || "the student's number"}</strong> on WhatsApp via OpenWA.
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setBillingStudent(null)}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmittingBill}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 text-xs font-extrabold shadow-md cursor-pointer"
+              >
+                {isSubmittingBill ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4" />
+                )}
+                <span>Submit Bill, Mark PAID &amp; Send WhatsApp PDF</span>
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Edit Student Modal (Complete Section 4 Fields + Photo Update) */}

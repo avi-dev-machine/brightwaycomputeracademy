@@ -167,13 +167,31 @@ export function RazorpayCheckoutButton({
                   "Payment signature verification failed."
               );
             }
+            const verifiedPayment = verifyJson.data;
             toast({
               type: "success",
-              title: "Fee Payment Verified!",
+              title: `Official Bill ${verifiedPayment?.invoice_number || ""} Generated & Paid!`,
               description: `₹${monthlyFee.toFixed(0)} for ${
                 monthLabel || monthYear
-              } has been recorded as PAID.`,
+              } is PAID. Your official PDF receipt & WhatsApp copy are ready.`,
             });
+            if (verifiedPayment?.id) {
+              window.open(
+                `/api/backend/v1/payments/${verifiedPayment.id}/receipt.pdf`,
+                "_blank",
+                "noopener,noreferrer"
+              );
+            }
+            if (
+              verifiedPayment?.whatsapp_delivery_status !== "SENT" &&
+              verifiedPayment?.whatsapp_url
+            ) {
+              window.open(
+                verifiedPayment.whatsapp_url,
+                "_blank",
+                "noopener,noreferrer"
+              );
+            }
             setIsProcessing(false);
             onSuccess?.();
           } catch (err) {

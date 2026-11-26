@@ -34,6 +34,7 @@ from app.core.errors import (
 )
 from app.core.permissions import assert_student_self_or_staff
 from app.core.security import CurrentUser
+from app.integrations.messaging import MessagingGateway
 from app.integrations.razorpay import RazorpayGateway
 from app.utils.pagination import Page, PageParams
 
@@ -234,9 +235,11 @@ class PaymentService:
         self,
         conn: Any,
         gateway: RazorpayGateway,
+        messaging: MessagingGateway | None = None,
     ) -> None:
         self._db = conn
         self._gateway = gateway
+        self._messaging = messaging or MessagingGateway(get_settings())
 
     # -------------------------------------------------------------------------
     # Section 6: Atomic Global Invoice Sequence Generator (A00001..A99999 -> B0001..)
@@ -488,67 +491,39 @@ class PaymentService:
         error_msg: str | None = None
 
         try:
-            # Generate PDF bytes to verify PDF generation and attach if Meta Cloud API is configured
+            # Generate PDF bytes to verify PDF generation and attach via OpenWA / Meta Cloud API
             pdf_bytes, pdf_filename = self.render_receipt_pdf(
                 actor, UUID(payment_id_str)
             )
 
-            wa_token = settings.whatsapp_access_token.get_secret_value().strip()
-            wa_phone_id = (settings.whatsapp_phone_number_id or "").strip()
-
             if not phone_e164 or digits[-10:] == "0000000000":
                 delivery_status = "NO_VALID_WHATSAPP_NUMBER"
                 error_msg = "Student does not have a valid 10-digit WhatsApp number."
-            elif (
-                settings.whatsapp_provider == "meta"
-                and wa_token
-                and wa_phone_id
-            ):
-                # Official WhatsApp Business Cloud API:
-                # 1. Upload PDF document media
-                media_url = f"https://graph.facebook.com/{settings.whatsapp_api_version}/{wa_phone_id}/media"
-                headers = {"Authorization": f"Bearer {wa_token}"}
-                files = {
-                    "file": (pdf_filename, pdf_bytes, "application/pdf"),
-                }
-                data = {"messaging_product": "whatsapp", "type": "application/pdf"}
-                media_resp = httpx.post(
-                    media_url, headers=headers, data=data, files=files, timeout=8.0
-                )
-                msg_url = f"https://graph.facebook.com/{settings.whatsapp_api_version}/{wa_phone_id}/messages"
-                if media_resp.status_code in (200, 201) and media_resp.json().get("id"):
-                    media_id = media_resp.json()["id"]
-                    payload = {
-                        "messaging_product": "whatsapp",
-                        "to": phone_e164,
-                        "type": "document",
-                        "document": {
-                            "id": media_id,
-                            "caption": message_text,
-                            "filename": pdf_filename,
-                        },
-                    }
-                else:
-                    payload = {
-                        "messaging_product": "whatsapp",
-                        "to": phone_e164,
-                        "type": "text",
-                        "text": {"body": message_text, "preview_url": True},
-                    }
-                send_resp = httpx.post(
-                    msg_url, headers=headers, json=payload, timeout=8.0
-                )
-                if send_resp.status_code in (200, 201):
-                    delivery_status = "SENT"
-                    msgs = send_resp.json().get("messages") or []
-                    provider_msg_id = msgs[0].get("id") if msgs else f"meta-{uuid4().hex[:8]}"
-                else:
-                    delivery_status = "FAILED"
-                    error_msg = f"Meta WhatsApp API returned {send_resp.status_code}"
             else:
-                # API credentials not configured for direct Cloud Document push:
-                # Provide honest status MANUAL_FALLBACK_READY (never falsely claim SENT!)
-                delivery_status = "MANUAL_FALLBACK_READY"
+                wa_res = self._messaging.send_whatsapp_document(
+                    recipient_phone=phone_raw,
+                    pdf_bytes=pdf_bytes,
+                    filename=pdf_filename,
+                    caption=message_text,
+                    pdf_url=receipt_pdf_url,
+                    idempotency_key=f"bw-receipt-{payment_id_str}-{inv_no}",
+                )
+                if wa_res.ok:
+                    delivery_status = "SENT"
+                    provider_msg_id = wa_res.provider_message_id
+                else:
+                    delivery_status = "MANUAL_FALLBACK_READY"
+                    error_msg = wa_res.error
+
+                # Also dispatch SMS confirmation via Fast2SMS
+                self._messaging.send_sms(
+                    recipient_phone=phone_raw,
+                    body=(
+                        f"Brightway Computer Education: Payment of INR {amt_paid:.0f} received for "
+                        f"{student_name} ({student_code}) - {month_label}. "
+                        f"Invoice: {inv_no}. Receipt: {receipt_pdf_url}"
+                    ),
+                )
         except Exception as exc:
             # Never reverse or invalidate payment on WhatsApp failure
             delivery_status = "FAILED"
@@ -872,6 +847,7 @@ class PaymentService:
         inv_no, series, seq = self.allocate_invoice_number()
         now = datetime.now(tz=UTC)
         now_iso = now.isoformat()
+        paid_amt = float(payment_row.get("amount") or student.get("monthly_fee", 600))
         updated = self._db["fee_payments"].find_one_and_update(
             {"id": str(payment_row["id"])},
             {
@@ -880,6 +856,18 @@ class PaymentService:
                     "invoice_series": series,
                     "invoice_sequence": seq,
                     "invoice_date": now_iso,
+                    "student_name": student.get("name") or payment_row.get("student_name") or "",
+                    "guardian_name": student.get("parent_name") or payment_row.get("guardian_name") or "",
+                    "course": course,
+                    "fee_amount": paid_amt,
+                    "discount": float(payment_row.get("discount", 0.0)),
+                    "amount": paid_amt,
+                    "remaining_balance": 0.0,
+                    "admission_fees": float(payment_row.get("admission_fees", 0.0)),
+                    "tuition_fees": paid_amt,
+                    "exam_fees": float(payment_row.get("exam_fees", 0.0)),
+                    "prospectus_fees": float(payment_row.get("prospectus_fees", 0.0)),
+                    "other_fees": float(payment_row.get("other_fees", 0.0)),
                     "status": "PAID",
                     "payment_mode": "RAZORPAY",
                     "received_by": "Razorpay Online Verified",
@@ -893,17 +881,21 @@ class PaymentService:
             return_document=ReturnDocument.AFTER,
         )
 
-        self._dispatch_whatsapp_receipt_for_payment(
+        wa_dispatch = self._dispatch_whatsapp_receipt_for_payment(
             payment_row=dict(updated),
             student_doc=student,
             actor=actor,
         )
+        updated = self._db["fee_payments"].find_one({"id": str(updated["id"])}) or updated
 
-        return _format_payment_row(
+        out = _format_payment_row(
             dict(updated),
             student_name=student["name"],
             course=course,
+            guardian_name=student.get("parent_name") or "",
         )
+        out["whatsapp_dispatch"] = wa_dispatch
+        return out
 
     def handle_webhook(self, *, raw_body: bytes, signature: str) -> dict[str, Any]:
         self._gateway.verify_webhook_signature(raw_body=raw_body, signature=signature)
@@ -927,6 +919,54 @@ class PaymentService:
             {"razorpay_order_id": order_id}
         )
         if not payment_row:
+            notes = payment_entity.get("notes") or order_entity.get("notes") or {}
+            n_student_key = notes.get("student_key")
+            n_student_id = notes.get("student_id")
+            n_month_year = notes.get("month_year") or get_active_month()
+            matched_student = None
+            if n_student_key:
+                matched_student = self._db["students"].find_one({"id": n_student_key})
+            if not matched_student and n_student_id:
+                matched_student = self._db["students"].find_one(
+                    {"student_id": str(n_student_id).upper()}
+                )
+            if not matched_student and payment_entity.get("contact"):
+                digits = re.sub(r"[^0-9]", "", str(payment_entity.get("contact")))[-10:]
+                if len(digits) == 10:
+                    matched_student = self._db["students"].find_one(
+                        {"contact_number": {"$regex": f"{digits}$"}}
+                    )
+            if matched_student:
+                s_uuid = str(matched_student["id"])
+                s_code = matched_student.get("student_id") or ""
+                s_fee = float(
+                    (payment_entity.get("amount") or 0) / 100.0
+                    or matched_student.get("monthly_fee", 600)
+                )
+                payment_row = self._db["fee_payments"].find_one_and_update(
+                    {"student_key": s_uuid, "month_year": n_month_year},
+                    {
+                        "$set": {
+                            "student_key": s_uuid,
+                            "student_id": s_code,
+                            "student_name": matched_student["name"],
+                            "guardian_name": matched_student.get("parent_name") or "",
+                            "course": matched_student.get("course") or "CERT",
+                            "fee_amount": s_fee,
+                            "amount": s_fee,
+                            "razorpay_order_id": order_id,
+                            "payment_mode": "RAZORPAY",
+                        },
+                        "$setOnInsert": {
+                            "id": str(uuid4()),
+                            "month_year": n_month_year,
+                            "status": "PENDING",
+                        },
+                    },
+                    upsert=True,
+                    return_document=ReturnDocument.AFTER,
+                )
+        if not payment_row:
             return {
                 "status": "ignored",
                 "reason": "unknown_order",
@@ -934,15 +974,56 @@ class PaymentService:
             }
 
         if event_type in ("payment.captured", "order.paid"):
+            student = None
+            if payment_row.get("student_key"):
+                student = self._db["students"].find_one(
+                    {"id": payment_row["student_key"]}
+                )
+            if not student and payment_row.get("student_id"):
+                student = self._db["students"].find_one(
+                    {"student_id": payment_row["student_id"]}
+                )
+            student = dict(student) if student else {
+                "id": payment_row.get("student_key") or str(uuid4()),
+                "name": payment_row.get("student_name") or "Student",
+                "student_id": payment_row.get("student_id") or "",
+                "parent_name": payment_row.get("guardian_name") or "",
+                "course": payment_row.get("course") or "CERT",
+                "contact_number": payment_entity.get("contact") or "",
+            }
+            course = student.get("course") or student.get("batch") or "CERT"
+
+            webhook_actor = CurrentUser(
+                id=UUID("00000000-0000-0000-0000-000000000001"),
+                role=Role.SUPER_ADMIN,
+                identifier="SUPERADMIN",
+                admin_id="SUPERADMIN",
+                full_name="Avijnan Purkait",
+                email="rgvcsm.kolkata@gmail.com",
+            )
+
             if payment_row.get("status") == "PAID":
+                row_with_inv = self._ensure_invoice_allocated(dict(payment_row))
+                wa_dispatch = self._dispatch_whatsapp_receipt_for_payment(
+                    payment_row=row_with_inv,
+                    student_doc=student,
+                    actor=webhook_actor,
+                )
                 return {
                     "status": "duplicate",
-                    "payment_id": str(payment_row["id"]),
-                    "student_id": payment_row.get("student_id"),
+                    "payment_id": str(row_with_inv["id"]),
+                    "invoice_number": row_with_inv.get("invoice_number"),
+                    "student_id": row_with_inv.get("student_id"),
+                    "whatsapp_delivery_status": wa_dispatch.get("whatsapp_delivery_status"),
+                    "receipt_pdf_url": wa_dispatch.get("receipt_pdf_url"),
                 }
+
             inv_no, series, seq = self.allocate_invoice_number()
             now_iso = datetime.now(tz=UTC).isoformat()
-            self._db["fee_payments"].update_one(
+            paid_amt = float(
+                payment_row.get("amount") or student.get("monthly_fee", 600)
+            )
+            updated = self._db["fee_payments"].find_one_and_update(
                 {"id": str(payment_row["id"])},
                 {
                     "$set": {
@@ -950,6 +1031,18 @@ class PaymentService:
                         "invoice_series": series,
                         "invoice_sequence": seq,
                         "invoice_date": now_iso,
+                        "student_name": student.get("name") or "",
+                        "guardian_name": student.get("parent_name") or "",
+                        "course": course,
+                        "fee_amount": paid_amt,
+                        "discount": float(payment_row.get("discount", 0.0)),
+                        "amount": paid_amt,
+                        "remaining_balance": 0.0,
+                        "admission_fees": float(payment_row.get("admission_fees", 0.0)),
+                        "tuition_fees": paid_amt,
+                        "exam_fees": float(payment_row.get("exam_fees", 0.0)),
+                        "prospectus_fees": float(payment_row.get("prospectus_fees", 0.0)),
+                        "other_fees": float(payment_row.get("other_fees", 0.0)),
                         "status": "PAID",
                         "payment_mode": "RAZORPAY",
                         "received_by": "Razorpay Webhook Verified",
@@ -961,12 +1054,23 @@ class PaymentService:
                         "payment_date": now_iso,
                     }
                 },
+                return_document=ReturnDocument.AFTER,
             )
+
+            wa_dispatch = self._dispatch_whatsapp_receipt_for_payment(
+                payment_row=dict(updated),
+                student_doc=student,
+                actor=webhook_actor,
+            )
+
             return {
                 "status": "captured",
                 "payment_id": str(payment_row["id"]),
                 "invoice_number": inv_no,
                 "student_id": payment_row.get("student_id"),
+                "whatsapp_delivery_status": wa_dispatch.get("whatsapp_delivery_status"),
+                "whatsapp_url": wa_dispatch.get("whatsapp_url"),
+                "receipt_pdf_url": wa_dispatch.get("receipt_pdf_url"),
             }
 
         if event_type == "payment.failed" and payment_row.get("status") != "PAID":

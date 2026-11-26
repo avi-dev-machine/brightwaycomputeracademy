@@ -82,7 +82,7 @@ def student_service(c: ServiceContainer) -> StudentService:
 
 
 def payment_service(c: ServiceContainer) -> PaymentService:
-    return PaymentService(c.conn, c.razorpay)
+    return PaymentService(c.conn, c.razorpay, c.messaging)
 
 
 def id_card_service(c: ServiceContainer) -> IdCardService:

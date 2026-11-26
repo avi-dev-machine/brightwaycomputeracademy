@@ -27,6 +27,7 @@ interface MonthlyLedgerItem {
 
 interface FeePaymentRecord {
   id: string;
+  invoice_number?: string | null;
   student_id: string;
   amount: number;
   month_year: string;
@@ -241,17 +242,27 @@ export default function StudentFeesPage() {
                         fp.razorpay_order_id ||
                         "ADMIN-VERIFIED"}
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3 px-4 text-right space-x-2">
                       {fp.status === "PAID" && (
-                        <a
-                          href={`/api/backend/v1/payments/${fp.id}/receipt.pdf`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 font-bold text-[#2563EB] hover:text-[#1E3A8A]"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          <span>Download PDF</span>
-                        </a>
+                        <>
+                          <a
+                            href={`/api/backend/v1/payments/${fp.id}/invoice`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#1E3A8A] hover:bg-slate-900 px-2.5 py-1 text-xs font-extrabold text-white"
+                          >
+                            <span>Official Bill ({fp.invoice_number || "View"})</span>
+                          </a>
+                          <a
+                            href={`/api/backend/v1/payments/${fp.id}/receipt.pdf`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-bold text-[#2563EB] hover:text-[#1E3A8A]"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            <span>Download PDF</span>
+                          </a>
+                        </>
                       )}
                     </td>
                   </tr>

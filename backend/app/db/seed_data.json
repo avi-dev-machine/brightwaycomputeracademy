@@ -270958,9 +270958,9 @@
   "invoice_counters": [
     {
       "id": "global_invoice_seq",
-      "series": "B",
-      "sequence": 1,
-      "updated_at": "2026-11-26T14:48:28.779483+00:00"
+      "series": "A",
+      "sequence": 0,
+      "updated_at": "2026-11-26T18:20:00+00:00"
     }
   ],
   "payment_corrections": [

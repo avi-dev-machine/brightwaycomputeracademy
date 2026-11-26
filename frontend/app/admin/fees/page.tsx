@@ -308,6 +308,26 @@ export default function MonthlyFeeManagementPage() {
   const handleSavePaymentRecord = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCell) return;
+    const tuition = Number(modalAmount) || 0;
+    const adm = Number(modalAdmissionFees) || 0;
+    const exam = Number(modalExamFees) || 0;
+    const prosp = Number(modalProspectusFees) || 0;
+    const disc = Number(modalDiscount) || 0;
+    const totalPaid = Math.max(0, tuition + adm + exam + prosp - disc);
+
+    if (
+      (modalStatus === "PAID" || modalStatus === "PARTIALLY PAID") &&
+      totalPaid <= 0
+    ) {
+      toast({
+        type: "error",
+        title: "Mandatory Bill Amount Required",
+        description:
+          "Please fill in the bill fee particulars (Tuition, Reg./Admission, Exam, or Prospectus Fees) before marking as PAID.",
+      });
+      return;
+    }
+
     setIsSavingPayment(true);
     try {
       const res = await api.post<{
@@ -319,12 +339,15 @@ export default function MonthlyFeeManagementPage() {
       }>(`/v1/admin/students/${editingCell.student.id}/fee-status`, {
         status: modalStatus,
         month: editingCell.monthYear,
-        amount: Number(modalAmount) || editingCell.student.monthly_fee,
-        discount: Number(modalDiscount) || 0,
-        admission_fees: Number(modalAdmissionFees) || 0,
-        tuition_fees: Number(modalAmount) || editingCell.student.monthly_fee,
-        exam_fees: Number(modalExamFees) || 0,
-        prospectus_fees: Number(modalProspectusFees) || 0,
+        amount:
+          modalStatus === "PAID" || modalStatus === "PARTIALLY PAID"
+            ? totalPaid
+            : editingCell.student.monthly_fee,
+        discount: disc,
+        admission_fees: adm,
+        tuition_fees: tuition,
+        exam_fees: exam,
+        prospectus_fees: prosp,
         payment_date: modalPaymentDate,
         payment_mode: modalMode,
         remarks: modalRemarks.trim(),
@@ -334,13 +357,22 @@ export default function MonthlyFeeManagementPage() {
         type: "success",
         title:
           res.status === "PAID"
-            ? `Invoice ${res.invoice_number || ""} Generated & Saved`
+            ? `Invoice ${res.invoice_number || ""} Generated & Dispatched`
             : `Updated to ${res.status}`,
         description:
           res.status === "PAID"
-            ? `${editingCell.student.name} marked PAID (${modalMode}). WhatsApp status: ${res.whatsapp_delivery_status || "LOGGED"}.`
+            ? `${editingCell.student.name} marked PAID (₹${totalPaid} • ${modalMode}). OpenWA WhatsApp PDF: ${res.whatsapp_delivery_status || "READY"}.`
             : `${editingCell.student.name} marked ${res.status} for ${editingCell.monthYear}.`,
       });
+
+      if (
+        res.status === "PAID" &&
+        res.whatsapp_delivery_status !== "SENT" &&
+        res.whatsapp_url
+      ) {
+        window.open(res.whatsapp_url, "_blank", "noopener,noreferrer");
+      }
+
       setEditingCell(null);
       queryClient.invalidateQueries({ queryKey: ["admin"] });
     } catch (err) {

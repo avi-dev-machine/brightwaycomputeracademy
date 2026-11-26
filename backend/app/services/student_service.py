@@ -134,27 +134,94 @@ class StudentService:
     ) -> None:
         norm_status = status.strip().upper()
         if norm_status == "PAID":
-            self._db["fee_payments"].update_one(
+            existing_fp = self._db["fee_payments"].find_one(
+                {"student_key": student_uuid_str, "month_year": month_year}
+            )
+            inv_no = existing_fp.get("invoice_number") if existing_fp else None
+            if not inv_no:
+                from app.integrations.razorpay import build_razorpay_gateway
+                from app.services.payment_service import PaymentService
+                from app.config import get_settings
+
+                ps = PaymentService(
+                    self._db, build_razorpay_gateway(get_settings())
+                )
+                inv_no, inv_series, inv_seq = ps.allocate_invoice_number()
+            else:
+                inv_series = existing_fp.get("invoice_series", "A")
+                inv_seq = existing_fp.get("invoice_sequence", 1)
+
+            now_iso = datetime.now(tz=UTC).isoformat()
+            s_doc = self._db["students"].find_one({"id": student_uuid_str}) or {}
+            row = self._db["fee_payments"].find_one_and_update(
                 {"student_key": student_uuid_str, "month_year": month_year},
                 {
                     "$set": {
                         "student_key": student_uuid_str,
                         "student_id": student_id_code,
+                        "student_name": s_doc.get("name") or "",
+                        "guardian_name": s_doc.get("parent_name") or "",
+                        "course": s_doc.get("course") or "CERT",
+                        "invoice_number": inv_no,
+                        "invoice_series": inv_series,
+                        "invoice_sequence": inv_seq,
+                        "invoice_date": (
+                            existing_fp.get("invoice_date")
+                            if existing_fp and existing_fp.get("invoice_date")
+                            else now_iso
+                        ),
+                        "fee_amount": amount,
+                        "discount": 0.0,
                         "amount": amount,
+                        "remaining_balance": 0.0,
+                        "admission_fees": 0.0,
+                        "tuition_fees": amount,
+                        "exam_fees": 0.0,
+                        "prospectus_fees": 0.0,
+                        "other_fees": 0.0,
                         "month_year": month_year,
                         "status": "PAID",
                         "payment_mode": payment_mode,
                         "received_by": received_by,
-                        "payment_date": datetime.now(tz=UTC),
+                        "generated_by_name": "Avijnan Purkait",
+                        "generated_by_admin_id": "SUPERADMIN",
+                        "generated_by_role": "SUPER ADMIN",
+                        "payment_date": now_iso,
                     },
                     "$setOnInsert": {
                         "id": str(uuid4()),
                         "razorpay_order_id": None,
-                        "razorpay_payment_id": f"{payment_mode}-{month_year}-{uuid4().hex[:6].upper()}",
+                        "razorpay_payment_id": inv_no
+                        or f"{payment_mode}-{month_year}-{uuid4().hex[:6].upper()}",
                     },
                 },
                 upsert=True,
+                return_document=ReturnDocument.AFTER,
             )
+            try:
+                from app.core.constants import Role
+                from app.integrations.razorpay import build_razorpay_gateway
+                from app.services.payment_service import PaymentService
+                from app.config import get_settings
+
+                ps = PaymentService(
+                    self._db, build_razorpay_gateway(get_settings())
+                )
+                actor_admin = CurrentUser(
+                    id=UUID("00000000-0000-0000-0000-000000000001"),
+                    role=Role.SUPER_ADMIN,
+                    identifier="SUPERADMIN",
+                    admin_id="SUPERADMIN",
+                    full_name="Avijnan Purkait",
+                    email="rgvcsm.kolkata@gmail.com",
+                )
+                ps._dispatch_whatsapp_receipt_for_payment(
+                    payment_row=dict(row),
+                    student_doc=s_doc,
+                    actor=actor_admin,
+                )
+            except Exception:
+                pass
         else:
             self._db["fee_payments"].delete_many(
                 {

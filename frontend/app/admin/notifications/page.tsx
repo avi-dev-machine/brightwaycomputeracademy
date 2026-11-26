@@ -24,6 +24,12 @@ interface DispatchRecord {
   payment_link: string;
   whatsapp_url?: string | null;
   message: string;
+  channels?: Array<{
+    channel: string;
+    status: string;
+    provider?: string;
+    error?: string | null;
+  }>;
 }
 
 export default function AdminNotificationsPage() {
@@ -68,11 +74,23 @@ export default function AdminNotificationsPage() {
       });
 
       setDispatches(res.dispatches || []);
-      toast({
-        type: "success",
-        title: "Reminders Dispatched",
-        description: `Generated & dispatched personalized payment links for ${res.sent_count} unpaid students.`,
-      });
+      const firstFailedSms = (res.dispatches || [])
+        .flatMap((d) => d.channels || [])
+        .find((c) => c.channel === "SMS" && c.status === "FAILED" && c.error);
+
+      if (firstFailedSms?.error) {
+        toast({
+          type: "error",
+          title: "SMS Provider Notice (Fast2SMS)",
+          description: firstFailedSms.error,
+        });
+      } else {
+        toast({
+          type: "success",
+          title: "Reminders Dispatched",
+          description: `Generated & dispatched personalized payment links for ${res.sent_count} unpaid students.`,
+        });
+      }
     } catch (err) {
       toast({
         type: "error",

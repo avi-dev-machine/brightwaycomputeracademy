@@ -165,7 +165,7 @@ class NotificationService:
                     {
                         "channel": "SMS",
                         "recipient": phone,
-                        "status": "SENT" if res.ok else "DISPATCHED_FALLBACK",
+                        "status": "SENT" if res.ok else "FAILED",
                         "provider": res.provider,
                         "provider_message_id": res.provider_message_id,
                         "error": res.error,
@@ -174,12 +174,21 @@ class NotificationService:
             elif ch == "EMAIL":
                 slug = (s_code or str(row["id"])[:8]).lower()
                 target_email = (
-                    email or f"{slug}@student.brightwayacademy.edu.in"
+                    email
+                    or row.get("email")
+                    or self._settings.institute_contact_email
+                    or f"{slug}@student.brightwayacademy.edu.in"
                 )
-                subject = f"Brightway Computer Academy - Fee Reminder ({format_month_label(resolved_month)})"
-                em_status, em_id = self._send_email_if_configured(
-                    target_email, subject, body
+                subject = f"Brightway Computer Education - Fee Reminder ({format_month_label(resolved_month)})"
+                res_em = self._gateway.send_email(
+                    recipient_email=target_email, subject=subject, body=body
                 )
+                if res_em.ok and res_em.provider == "resend":
+                    em_status, em_id = "SENT", res_em.provider_message_id
+                else:
+                    em_status, em_id = self._send_email_if_configured(
+                        target_email, subject, body
+                    )
                 mailto_url = (
                     f"mailto:{urllib.parse.quote(target_email)}"
                     f"?subject={urllib.parse.quote(subject)}"
@@ -190,9 +199,10 @@ class NotificationService:
                         "channel": "EMAIL",
                         "recipient": target_email,
                         "status": em_status,
-                        "provider": "smtp_or_sendgrid",
+                        "provider": res_em.provider,
                         "provider_message_id": em_id,
                         "mailto_url": mailto_url,
+                        "error": res_em.error,
                     }
                 )
 

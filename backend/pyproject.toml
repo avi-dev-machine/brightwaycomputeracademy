@@ -19,6 +19,7 @@ dependencies = [
     "pymongo>=4.10",
     "dnspython>=2.7",
     "certifi>=2024.0",
+    "rmyndharis-openwa>=0.14.0",
 ]
 
 [dependency-groups]

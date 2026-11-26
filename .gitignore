@@ -9,6 +9,7 @@
 !frontend/.env.example
 *.csv
 supadetails.txt
+api keys.txt
 *.pem
 *.key
 *.cert
