@@ -81,7 +81,7 @@ export default function AdminNotificationsPage() {
       if (firstFailedSms?.error) {
         toast({
           type: "error",
-          title: "SMS Provider Notice (Fast2SMS)",
+          title: "SMS Provider Notice (GreenSMS)",
           description: firstFailedSms.error,
         });
       } else {
@@ -114,7 +114,7 @@ export default function AdminNotificationsPage() {
             Automated Fee Payment Notification Dispatcher
           </h1>
           <p className="text-xs text-slate-600 mt-1">
-            Dispatch personalized payment reminder links to students with unpaid dues across WhatsApp Cloud API, SMS (Fast2SMS/Twilio), and Email.
+            Dispatch personalized payment reminder links to students with unpaid dues across WhatsApp Cloud API, SMS (GreenSMS), and Email.
           </p>
         </div>
 

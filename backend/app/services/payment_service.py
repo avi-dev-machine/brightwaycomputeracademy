@@ -515,7 +515,7 @@ class PaymentService:
                     delivery_status = "MANUAL_FALLBACK_READY"
                     error_msg = wa_res.error
 
-                # Also dispatch SMS confirmation via Fast2SMS
+                # Also dispatch SMS confirmation via GreenSMS (or configured SMS provider)
                 self._messaging.send_sms(
                     recipient_phone=phone_raw,
                     body=(

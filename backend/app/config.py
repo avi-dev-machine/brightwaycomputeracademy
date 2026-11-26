@@ -60,8 +60,13 @@ class Settings(BaseSettings):
     whatsapp_api_version: str = "v21.0"
     whatsapp_template_language: str = "en"
 
-    sms_provider: Literal["fast2sms"] | None = "fast2sms"
+    sms_provider: Literal["greensms", "fast2sms"] | None = "greensms"
     sms_provider_api_key: SecretStr = SecretStr("")
+    greensms_api_base: str = "https://api3.greensms.ru"
+    greensms_user: str = ""
+    greensms_pass: SecretStr = SecretStr("")
+    greensms_token: SecretStr = SecretStr("")
+    greensms_from: str = "BRIGHTWAY"
     sms_sender_id: str = "BRGHTW"
     email_api_key: SecretStr = SecretStr("")
     email_from: str = "Brightway Computer Education <onboarding@resend.dev>"

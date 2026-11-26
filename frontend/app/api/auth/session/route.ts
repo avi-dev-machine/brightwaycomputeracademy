@@ -45,7 +45,9 @@ function decodeUserFromJwt(token: string): MeOut | null {
           ? "FEE ADMIN"
           : "STUDENT",
       admin_id: role === "STUDENT" ? null : identifier,
+      student_id: role === "STUDENT" ? (payload.sub || null) : null,
       student_code: role === "STUDENT" ? identifier : null,
+      teacher_id: null,
       display_name:
         role === "SUPER_ADMIN"
           ? "Super Admin"

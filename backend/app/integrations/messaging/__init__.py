@@ -283,14 +283,68 @@ class MessagingGateway:
             provider_message_id=f"wa-{uuid4().hex[:10]}",
         )
 
+    def _send_sms_greensms(self, *, e164: str, body: str) -> DispatchResult:
+        """GreenSMS REST API (same `/sms/send` endpoint wrapped by the GreenSMS SDKs)."""
+        s = self._settings
+        token = s.greensms_token.get_secret_value().strip()
+        user = (s.greensms_user or "").strip()
+        password = s.greensms_pass.get_secret_value().strip()
+        if not token and not (user and password):
+            return DispatchResult(
+                ok=False,
+                provider="greensms",
+                error="GreenSMS is not configured. Set GREENSMS_TOKEN or GREENSMS_USER + GREENSMS_PASS.",
+            )
+
+        payload: dict[str, str] = {"to": e164, "txt": body[:480]}
+        if (s.greensms_from or "").strip():
+            payload["from"] = s.greensms_from.strip()
+        headers = {"Accept": "application/json"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        else:
+            payload["user"] = user
+            payload["pass"] = password
+
+        try:
+            with httpx.Client(timeout=10.0) as client:
+                resp = client.post(
+                    f"{s.greensms_api_base.rstrip('/')}/sms/send",
+                    data=payload,
+                    headers=headers,
+                )
+            try:
+                data = resp.json()
+            except Exception:
+                data = {}
+            if resp.status_code in (200, 201) and data.get("request_id"):
+                return DispatchResult(
+                    ok=True,
+                    provider="greensms",
+                    provider_message_id=str(data["request_id"]),
+                )
+            err = data.get("error") or data.get("message") or resp.text[:200]
+            return DispatchResult(
+                ok=False,
+                provider="greensms",
+                error=f"GreenSMS ({data.get('code', resp.status_code)}): {err}",
+            )
+        except Exception as exc:
+            return DispatchResult(
+                ok=False, provider="greensms", error=f"GreenSMS network error: {exc}"
+            )
+
     def send_sms(self, *, recipient_phone: str, body: str) -> DispatchResult:
-        ten, _, _ = _normalize_indian_phone(recipient_phone)
+        ten, e164, _ = _normalize_indian_phone(recipient_phone)
         if not ten:
             return DispatchResult(
                 ok=False,
-                provider="fast2sms",
+                provider=self._settings.sms_provider or "sms",
                 error="Recipient phone number is missing or invalid.",
             )
+
+        if self._settings.app_env != "test" and self._settings.sms_provider == "greensms":
+            return self._send_sms_greensms(e164=e164, body=body)
 
         api_key = self._settings.sms_provider_api_key.get_secret_value().strip()
         if self._settings.app_env != "test" and api_key:
