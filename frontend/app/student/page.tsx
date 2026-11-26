@@ -28,8 +28,9 @@ interface MonthlyLedgerItem {
   month_short: string;
   amount: number;
   amount_paise: number;
-  status: "PAID" | "UNPAID" | "PENDING" | "FAILED";
+  status: string;
   is_current_month: boolean;
+  payment_id?: string | null;
   razorpay_order_id?: string | null;
   razorpay_payment_id?: string | null;
   payment_date?: string | null;
@@ -39,6 +40,7 @@ interface MonthlyLedgerItem {
 
 interface FeePaymentRecord {
   id: string;
+  invoice_number?: string | null;
   student_id: string;
   amount: number;
   month_year: string;
@@ -47,6 +49,9 @@ interface FeePaymentRecord {
   razorpay_payment_id?: string | null;
   payment_mode?: string | null;
   received_by?: string | null;
+  generated_by_name?: string | null;
+  generated_by_admin_id?: string | null;
+  generated_by_role?: string | null;
   status: string;
   payment_date?: string | null;
 }
@@ -313,7 +318,9 @@ export default function StudentDashboardPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {(student.monthly_ledger || []).map((item) => {
-            const isPaid = item.status === "PAID";
+            const isPaid =
+              item.status === "PAID" || item.status === "PARTIALLY PAID";
+            const isAbsent = item.status === "ABSENT FOR MONTH";
             return (
               <div
                 key={item.month_year}
@@ -322,6 +329,8 @@ export default function StudentDashboardPage() {
                     ? "border-2 border-[#2563EB] bg-blue-50/30 shadow-xs"
                     : isPaid
                     ? "border-emerald-200 bg-emerald-50/30"
+                    : isAbsent
+                    ? "border-indigo-200 bg-indigo-50/30"
                     : "border-slate-200 bg-white"
                 }`}
               >
@@ -335,20 +344,26 @@ export default function StudentDashboardPage() {
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
                         isPaid
                           ? "bg-emerald-100 text-emerald-800"
+                          : isAbsent
+                          ? "bg-indigo-100 text-indigo-900"
                           : "bg-amber-100 text-amber-800"
                       }`}
                     >
-                      {isPaid ? "PAID" : "UNPAID"}
+                      {item.status}
                     </span>
                   </div>
 
                   <p className="mt-2 text-lg font-extrabold text-[#1E3A8A]">
-                    ₹{Number(item.amount).toFixed(0)}
+                    {isAbsent
+                      ? "₹0 (Fee Exempt)"
+                      : `₹${Number(item.amount).toFixed(0)}`}
                   </p>
                   {isPaid && (
                     <p className="text-[11px] text-slate-500 truncate mt-0.5">
                       Mode: {item.payment_mode || "ONLINE"} •{" "}
-                      {item.payment_date ? item.payment_date.slice(0, 10) : "Verified"}
+                      {item.payment_date
+                        ? item.payment_date.slice(0, 10)
+                        : "Verified"}
                     </p>
                   )}
                 </div>
@@ -358,6 +373,10 @@ export default function StudentDashboardPage() {
                     <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Verified Paid
+                    </span>
+                  ) : isAbsent ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-indigo-800">
+                      Exempted (Absent for Month)
                     </span>
                   ) : (
                     <RazorpayCheckoutButton
@@ -430,17 +449,27 @@ export default function StudentDashboardPage() {
                           {fp.status}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-3 px-4 text-right space-x-1.5">
                         {fp.status === "PAID" && (
-                          <a
-                            href={`/api/backend/v1/payments/${fp.id}/receipt.pdf`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg bg-blue-50 hover:bg-blue-100 px-2.5 py-1 text-xs font-extrabold text-[#2563EB]"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                            <span>Download PDF</span>
-                          </a>
+                          <>
+                            <a
+                              href={`/api/backend/v1/payments/${fp.id}/invoice`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#1E3A8A] hover:bg-slate-900 px-2.5 py-1 text-xs font-extrabold text-white"
+                            >
+                              <span>Official Bill</span>
+                            </a>
+                            <a
+                              href={`/api/backend/v1/payments/${fp.id}/receipt.pdf`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg bg-blue-50 hover:bg-blue-100 px-2.5 py-1 text-xs font-extrabold text-[#2563EB]"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              <span>PDF</span>
+                            </a>
+                          </>
                         )}
                       </td>
                     </tr>

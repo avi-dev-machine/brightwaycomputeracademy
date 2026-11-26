@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RGVCSM - Admission Form</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #e5e5e5;
+      font-family: Arial, Helvetica, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+      color: #111;
+    }
+
+    .form-page {
+      width: 820px;
+      background-color: #ffffff;
+      padding: 28px 34px 36px 34px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    }
+
+    /* Header Section */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .logo-box {
+      width: 115px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .logo-emblem {
+      width: 72px;
+      height: 72px;
+      border: 3px solid #b51f24;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      margin-bottom: 4px;
+    }
+
+    .logo-emblem::after {
+      content: "";
+      width: 54px;
+      height: 54px;
+      border: 1.5px solid #b51f24;
+      border-radius: 50%;
+      position: absolute;
+    }
+
+    .logo-acronym {
+      font-size: 16px;
+      font-weight: 900;
+      color: #b51f24;
+      letter-spacing: 0.5px;
+      line-height: 1.1;
+    }
+
+    .logo-iso {
+      font-size: 7.5px;
+      font-weight: bold;
+      color: #222;
+      border-top: 1px solid #b51f24;
+      padding-top: 2px;
+      margin-top: 1px;
+    }
+
+    .header-center {
+      flex: 1;
+      text-align: center;
+      padding: 0 10px;
+    }
+
+    .govt-text {
+      font-size: 13px;
+      font-weight: 700;
+      color: #222;
+      letter-spacing: 0.4px;
+      margin-bottom: 2px;
+    }
+
+    .main-title {
+      font-size: 23px;
+      font-weight: 900;
+      color: #b51f24;
+      line-height: 1.15;
+      letter-spacing: 0.3px;
+    }
+
+    .iso-sub {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #111;
+      margin-top: 3px;
+    }
+
+    .reg-details {
+      font-size: 9.2px;
+      color: #222;
+      line-height: 1.3;
+      margin-top: 2px;
+    }
+
+    .photo-box {
+      width: 112px;
+      height: 132px;
+      border: 1.5px solid #333;
+      flex-shrink: 0;
+    }
+
+    /* Red Banner */
+    .admission-banner {
+      background-color: #b51f24;
+      color: #ffffff;
+      text-align: center;
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      padding: 4px 0;
+      margin-bottom: 8px;
+    }
+
+    /* Instruction Line */
+    .instruction {
+      font-size: 12px;
+      font-weight: 800;
+      color: #111;
+      margin-bottom: 10px;
+      letter-spacing: 0.2px;
+    }
+
+    /* Character Box Grids */
+    .box-row {
+      display: flex;
+      flex-wrap: nowrap;
+    }
+
+    .char-box {
+      width: 25px;
+      height: 25px;
+      border: 1.2px solid #222;
+      border-right: none;
+      text-align: center;
+      font-size: 14px;
+      font-weight: bold;
+      text-transform: uppercase;
+      outline: none;
+      background: transparent;
+      color: #000;
+    }
+
+    .char-box:last-child {
+      border-right: 1.2px solid #222;
+    }
+
+    .char-box:focus {
+      background-color: #fff8f8;
+    }
+
+    .pin-label {
+      width: 25px;
+      height: 25px;
+      border: 1.2px solid #222;
+      border-right: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #b51f24;
+      user-select: none;
+    }
+
+    /* Form Rows & Labels */
+    .field-group {
+      margin-bottom: 10px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #111;
+      margin-bottom: 4px;
+    }
+
+    .inline-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .inline-pair {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .inline-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #111;
+      white-space: nowrap;
+    }
+
+    /* Multi-line Address Grid */
+    .address-grid .box-row:not(:first-child) .char-box,
+    .address-grid .box-row:not(:first-child) .pin-label {
+      border-top: none;
+    }
+
+    /* Bottom Section */
+    .bottom-row-1 {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-top: 12px;
+      margin-bottom: 12px;
+    }
+
+    .check-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .check-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .single-box {
+      width: 25px;
+      height: 25px;
+      border: 1.2px solid #222;
+      text-align: center;
+      font-size: 14px;
+      font-weight: bold;
+      text-transform: uppercase;
+      outline: none;
+    }
+
+    .sub-hints {
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: #111;
+    }
+
+    .bottom-row-2 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .landline-stack .box-row:last-child .char-box {
+      border-top: none;
+    }
+
+    .qualification-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+
+    .qual-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    /* Footer Declaration & Signature */
+    .footer-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      margin-top: 4px;
+    }
+
+    .declaration {
+      font-size: 8.8px;
+      line-height: 1.28;
+      color: #111;
+      text-align: justify;
+      flex: 1;
+    }
+
+    .signature-area {
+      width: 230px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .signature-box {
+      width: 225px;
+      height: 36px;
+      border: 1.2px solid #222;
+      margin-bottom: 4px;
+    }
+
+    .signature-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #111;
+    }
+
+    @media print {
+      body {
+        background: none;
+        padding: 0;
+      }
+      .form-page {
+        box-shadow: none;
+        width: 100%;
+        padding: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="form-page">
+    <!-- Header -->
+    <div class="header">
+      <div class="logo-box">
+        <div class="logo-emblem">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#b51f24" stroke-width="2">
+            <path d="M12 2C9 6 7 9 12 13C17 9 15 6 12 2Z" fill="#b51f24"/>
+            <path d="M8 14H16L15 20H9L8 14Z" fill="#b51f24"/>
+          </svg>
+        </div>
+        <div class="logo-acronym">RGVCSM</div>
+        <div class="logo-iso">ISO 9001 : 2015 ORG</div>
+      </div>
+
+      <div class="header-center">
+        <div class="govt-text">GOVT. OF INDIA APPROVED</div>
+        <div class="main-title">RAJEEV GANDHI YOUTH COMPUTER<br />SAKSHARTA MISSION</div>
+        <div class="iso-sub">An ISO 9001:2015 Certified Organization</div>
+        <div class="reg-details">
+          A National Programme Of Information Technology Education &amp; Development<br />
+          An Autonomous Institution Register Under The Public Trust Act<br />
+          Reg No. IV/01632/2014 Public Trust Act, W.B. NCT New Delhi, Govt. Of India
+        </div>
+      </div>
+
+      <div class="photo-box"></div>
+    </div>
+
+    <!-- Banner -->
+    <div class="admission-banner">ADMISSION FORM</div>
+
+    <!-- Instruction -->
+    <div class="instruction">FILL IN THE BLANKS BLOCK LETTERS (ENGLISH) BY USING BLUE / BLACK PEN</div>
+
+    <!-- Asc Centre Name -->
+    <div class="inline-row">
+      <span class="inline-label">Asc Centre Name</span>
+      <div class="box-row" data-boxes="25"></div>
+    </div>
+
+    <!-- Asc Centre Code & Course Name -->
+    <div class="inline-row">
+      <div class="inline-pair">
+        <span class="inline-label">Asc Centre Code</span>
+        <div class="box-row" data-boxes="7"></div>
+      </div>
+      <div class="inline-pair">
+        <span class="inline-label">Course Name</span>
+        <div class="box-row" data-boxes="12"></div>
+      </div>
+    </div>
+
+    <!-- Course Code & Date of Admission -->
+    <div class="inline-row">
+      <div class="inline-pair">
+        <span class="inline-label">Course Code</span>
+        <div class="box-row" data-boxes="7"></div>
+      </div>
+      <div class="inline-pair">
+        <span class="inline-label">Date of Admission</span>
+        <div class="box-row" data-boxes="8"></div>
+      </div>
+    </div>
+
+    <!-- Full Name -->
+    <div class="field-group">
+      <label class="field-label">Full name of the applicant (space should be given between First name, Surname &amp; Last name)</label>
+      <div class="box-row" data-boxes="30"></div>
+    </div>
+
+    <!-- Father's Name -->
+    <div class="field-group">
+      <label class="field-label">Father's name (space should be given between First name, Surname &amp; Last name)</label>
+      <div class="box-row" data-boxes="30"></div>
+    </div>
+
+    <!-- Mother's Name -->
+    <div class="field-group">
+      <label class="field-label">Mother's name (space should be given between First name, Surname &amp; Last name)</label>
+      <div class="box-row" data-boxes="30"></div>
+    </div>
+
+    <!-- Address -->
+    <div class="field-group">
+      <label class="field-label">Complete Address for Correspondence (Do not repeat name)</label>
+      <div class="address-grid">
+        <div class="box-row" data-boxes="30"></div>
+        <div class="box-row" data-boxes="30"></div>
+        <div class="box-row" data-boxes="30"></div>
+        <div class="box-row" id="pin-row"></div>
+      </div>
+    </div>
+
+    <!-- Sex, Books/medium, Religion, Date of birth -->
+    <div class="bottom-row-1">
+      <div class="check-group">
+        <span class="inline-label">Sex</span>
+        <div class="check-inline">
+          <input type="text" maxlength="1" class="single-box" />
+          <div class="sub-hints">M-male<br />F-female</div>
+        </div>
+      </div>
+
+      <div class="check-group">
+        <span class="inline-label">Books / medium</span>
+        <div class="check-inline">
+          <input type="text" maxlength="1" class="single-box" />
+          <div class="sub-hints">E-english<br />B-bengali</div>
+        </div>
+      </div>
+
+      <div class="inline-pair">
+        <span class="inline-label">Religion</span>
+        <div class="box-row" data-boxes="8"></div>
+      </div>
+
+      <div class="inline-pair">
+        <span class="inline-label">Date of birth</span>
+        <div class="box-row" data-boxes="8"></div>
+      </div>
+    </div>
+
+    <!-- Mobile no., Whatsapp no., Land Line no. -->
+    <div class="bottom-row-2">
+      <div class="inline-pair">
+        <span class="inline-label">Mobile no.</span>
+        <div class="box-row" data-boxes="10"></div>
+      </div>
+
+      <div class="inline-pair">
+        <span class="inline-label">Whatsapp no.</span>
+        <div class="box-row" data-boxes="10"></div>
+      </div>
+
+      <div class="inline-pair">
+        <span class="inline-label">Land Line no.</span>
+        <div class="landline-stack">
+          <div class="box-row" data-boxes="4"></div>
+          <div class="box-row" data-boxes="7"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Qualification -->
+    <div class="qualification-row">
+      <span class="inline-label">Qualification</span>
+      <div class="qual-item">
+        <span>10th</span>
+        <input type="text" maxlength="1" class="single-box" />
+      </div>
+      <div class="qual-item">
+        <span>12th</span>
+        <input type="text" maxlength="1" class="single-box" />
+      </div>
+      <div class="qual-item">
+        <span>Graduate</span>
+        <input type="text" maxlength="1" class="single-box" />
+      </div>
+      <div class="qual-item">
+        <span>Others</span>
+        <input type="text" maxlength="1" class="single-box" />
+      </div>
+    </div>
+
+    <!-- Declaration & Signature -->
+    <div class="footer-row">
+      <div class="declaration">
+        I hereby declare that all the particulars stated in this application are true to the best of my knowledge and belief. I have understood all the provision of the prospectus and agree to abide by them. In the event of suppression or distortion of any fact like educational qualification, study period etc. Provided by me in my application from, I shall understand that my admission will be cancelled and I will be liable for the cancellation.
+      </div>
+
+      <div class="signature-area">
+        <div class="signature-box"></div>
+        <div class="signature-label">Signature of The Applicant</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Generate character input boxes dynamically
+    document.querySelectorAll('.box-row[data-boxes]').forEach(row => {
+      const count = parseInt(row.getAttribute('data-boxes'), 10);
+      for (let i = 0; i < count; i++) {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 1;
+        input.className = 'char-box';
+        row.appendChild(input);
+      }
+    });
+
+    // Generate Address 4th Row with PIN label
+    const pinRow = document.getElementById('pin-row');
+    for (let i = 0; i < 21; i++) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 1;
+      input.className = 'char-box';
+      pinRow.appendChild(input);
+    }
+    ['P', 'I', 'N'].forEach(letter => {
+      const div = document.createElement('div');
+      div.className = 'pin-label';
+      div.textContent = letter;
+      pinRow.appendChild(div);
+    });
+    for (let i = 0; i < 6; i++) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 1;
+      input.className = 'char-box';
+      pinRow.appendChild(input);
+    }
+
+    // Auto-advance cursor when typing in boxes
+    const allInputs = Array.from(document.querySelectorAll('.char-box, .single-box'));
+    allInputs.forEach((input, idx) => {
+      input.addEventListener('input', () => {
+        if (input.value.length === 1 && idx + 1 < allInputs.length) {
+          allInputs[idx + 1].focus();
+        }
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && input.value === '' && idx > 0) {
+          allInputs[idx - 1].focus();
+        }
+      });
+    });
+  </script>
+</body>
+</html>

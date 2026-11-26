@@ -9,7 +9,7 @@ class LoginRequest(BaseModel):
     identifier: str | None = Field(
         default=None,
         max_length=254,
-        description="Student ID (e.g. RG240017) or Admin Username (e.g. BWADMIN)",
+        description="Student ID (e.g. RG240017), Fee Admin Email/ID (e.g. ADM001), or Super Admin Username",
     )
     student_id: str | None = Field(default=None, max_length=254)
     username: str | None = Field(default=None, max_length=254)
@@ -31,7 +31,7 @@ class LoginRequest(BaseModel):
             or ""
         ).strip()
         if not val:
-            raise ValueError("Student ID or Admin Username is required.")
+            raise ValueError("Student ID or Admin Email/ID is required.")
         return val
 
     @property
@@ -40,6 +40,17 @@ class LoginRequest(BaseModel):
         if not val:
             raise ValueError("Passcode / Contact Number / Password is required.")
         return val
+
+
+class GoogleLoginRequest(BaseModel):
+    credential: str | None = Field(
+        default=None,
+        description="Google ID token (JWT) or OAuth access token",
+    )
+    id_token: str | None = Field(default=None)
+    access_token: str | None = Field(default=None)
+    email: str | None = Field(default=None, max_length=254)
+    name: str | None = Field(default=None, max_length=200)
 
 
 class RefreshRequest(BaseModel):
@@ -55,6 +66,8 @@ class MeOut(BaseModel):
     user_id: UUID
     email: str | None = None
     role: Role
+    admin_id: str | None = None
+    role_label: str | None = None
     student_id: UUID | None = None
     student_code: str | None = None
     teacher_id: UUID | None = None

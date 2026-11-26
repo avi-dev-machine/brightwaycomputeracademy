@@ -27,6 +27,11 @@ ALLOWED_COLLECTIONS = {
     "students",
     "admins",
     "fee_payments",
+    "invoice_counters",
+    "monthly_absences",
+    "payment_date_audits",
+    "whatsapp_logs",
+    "notification_logs",
     "expenses",
     "admissions",
     "photo_albums",
@@ -54,7 +59,11 @@ def seed_database(db: Any) -> None:
         {
             "$set": {
                 "username": "BWADMIN",
-                "display_name": "Brightway Super Admin",
+                "admin_id": "SUPERADMIN",
+                "full_name": "Avijnan Purkait",
+                "display_name": "Avijnan Purkait (Super Admin)",
+                "email": "rgvcsm.kolkata@gmail.com",
+                "contact_number": "8013554924",
                 "password_hash": admin_hash,
                 "role": "SUPER_ADMIN",
                 "active": True,
@@ -72,7 +81,11 @@ def seed_database(db: Any) -> None:
         {
             "$set": {
                 "username": "FEESADMIN",
-                "display_name": "Brightway Fees Admin (Restricted)",
+                "admin_id": "ADM001",
+                "full_name": "Brightway Fee Admin",
+                "display_name": "Brightway Fee Admin (ADM001)",
+                "email": "feeadmin@brightway.edu.in",
+                "contact_number": "8013554924",
                 "password_hash": fees_admin_hash,
                 "role": "ADMIN",
                 "active": True,

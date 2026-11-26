@@ -1,4 +1,4 @@
-import type { LoginRequest, MeOut } from "@/types/api";
+import type { GoogleLoginRequest, LoginRequest, MeOut } from "@/types/api";
 import { apiRequest } from "./client";
 
 /**
@@ -7,11 +7,24 @@ import { apiRequest } from "./client";
  */
 export const authApi = {
   login: (payload: LoginRequest) =>
-    apiRequest<{ user: MeOut }>("/api/auth/login", { method: "POST", body: payload, sameOrigin: true }).then(
-      (r) => r.data.user,
-    ),
+    apiRequest<{ user: MeOut }>("/api/auth/login", {
+      method: "POST",
+      body: payload,
+      sameOrigin: true,
+    }).then((r) => r.data.user),
+  googleLogin: (payload: GoogleLoginRequest) =>
+    apiRequest<{ user: MeOut }>("/api/auth/google", {
+      method: "POST",
+      body: payload,
+      sameOrigin: true,
+    }).then((r) => r.data.user),
   logout: () =>
-    apiRequest<{ ok: boolean }>("/api/auth/logout", { method: "POST", sameOrigin: true }).then((r) => r.data),
+    apiRequest<{ ok: boolean }>("/api/auth/logout", {
+      method: "POST",
+      sameOrigin: true,
+    }).then((r) => r.data),
   session: () =>
-    apiRequest<{ user: MeOut | null }>("/api/auth/session", { sameOrigin: true }).then((r) => r.data.user),
+    apiRequest<{ user: MeOut | null }>("/api/auth/session", {
+      sameOrigin: true,
+    }).then((r) => r.data.user),
 };

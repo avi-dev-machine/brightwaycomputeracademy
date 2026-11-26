@@ -1,4 +1,13 @@
-"""Admin Master Analytics Dashboard & 12-Month Fee Status Ledger Matrix Service."""
+"""Admin Master Analytics Dashboard & 12-Month Fee Status Ledger Matrix Service.
+
+Implements Section 4 & Section 9 of `edit.md`:
+- Supports all 5 monthly fee statuses:
+  `PAID`, `UNPAID`, `ABSENT FOR MONTH`, `PARTIALLY PAID`, `PENDING CONFIRMATION`
+- Treats `ABSENT FOR MONTH` as a fee exemption (excluded from UNPAID fee tracking and excluded from PAID revenue).
+- Returns central dashboard KPIs:
+  Total enrolled students, Total fees collected, Total unpaid fees, Total paid invoices,
+  Total outstanding balance, Total monthly absences, Monthly collection statistics, Recent payment activity.
+"""
 
 import re
 from datetime import datetime
@@ -25,7 +34,7 @@ class ReportService:
     ) -> dict[str, Any]:
         resolved_month = get_active_month(month_year)
         if year is not None and not month_year:
-            m_part = resolved_month.split("-")[1] if "-" in resolved_month else "12"
+            m_part = resolved_month.split("-")[1] if "-" in resolved_month else "06"
             resolved_month = f"{year}-{m_part}"
 
         selected_course = (
@@ -54,8 +63,15 @@ class ReportService:
         active_fps_by_key: dict[str, dict[str, Any]] = {}
         active_fps_by_code: dict[str, dict[str, Any]] = {}
         for fp in self._db["fee_payments"].find(
-            {"month_year": resolved_month, "status": "PAID"},
-            {"student_key": 1, "student_id": 1, "amount": 1, "status": 1, "_id": 0},
+            {"month_year": resolved_month},
+            {
+                "student_key": 1,
+                "student_id": 1,
+                "amount": 1,
+                "status": 1,
+                "invoice_number": 1,
+                "_id": 0,
+            },
         ):
             if fp.get("student_key"):
                 active_fps_by_key[fp["student_key"]] = fp
@@ -69,6 +85,7 @@ class ReportService:
                 "student_count": 0,
                 "paid_count": 0,
                 "unpaid_count": 0,
+                "absent_count": 0,
                 "collected_amount": Decimal("0.00"),
                 "pending_amount": Decimal("0.00"),
             },
@@ -78,6 +95,7 @@ class ReportService:
                 "student_count": 0,
                 "paid_count": 0,
                 "unpaid_count": 0,
+                "absent_count": 0,
                 "collected_amount": Decimal("0.00"),
                 "pending_amount": Decimal("0.00"),
             },
@@ -89,6 +107,8 @@ class ReportService:
         missing_id_count = 0
         paid_students_count = 0
         unpaid_students_count = 0
+        absent_students_count = 0
+        exempted_fee_amount = Decimal("0.00")
         monthly_collected = Decimal("0.00")
         monthly_pending = Decimal("0.00")
 
@@ -111,29 +131,30 @@ class ReportService:
             fp = active_fps_by_key.get(s_uuid) or (
                 active_fps_by_code.get(code) if code else None
             )
-            is_paid = fp is not None
+            fp_status = str(fp.get("status") or "UNPAID").upper() if fp else "UNPAID"
+            is_paid = fp_status in ("PAID", "PARTIALLY PAID")
+            is_absent = fp_status == "ABSENT FOR MONTH"
+
             paid_amt = (
                 Decimal(str(fp.get("amount", s_fee))).quantize(Decimal("0.01"))
-                if is_paid
+                if is_paid and fp
                 else Decimal("0.00")
             )
-
-            if c_name not in course_stats:
-                course_stats[c_name] = {
-                    "batch": c_name,
-                    "course": c_name,
-                    "student_count": 0,
-                    "paid_count": 0,
-                    "unpaid_count": 0,
-                    "collected_amount": Decimal("0.00"),
-                    "pending_amount": Decimal("0.00"),
-                }
+            rem_amt = (
+                max(Decimal("0.00"), s_fee - paid_amt)
+                if fp_status == "PARTIALLY PAID"
+                else (Decimal("0.00") if (is_paid or is_absent) else s_fee)
+            )
 
             c_entry = course_stats[c_name]
             c_entry["student_count"] += 1
             if is_paid:
                 c_entry["paid_count"] += 1
                 c_entry["collected_amount"] += paid_amt
+                if rem_amt > Decimal("0.00"):
+                    c_entry["pending_amount"] += rem_amt
+            elif is_absent:
+                c_entry["absent_count"] += 1
             else:
                 c_entry["unpaid_count"] += 1
                 c_entry["pending_amount"] += s_fee
@@ -153,6 +174,10 @@ class ReportService:
                 if is_paid:
                     paid_students_count += 1
                     monthly_collected += paid_amt
+                    monthly_pending += rem_amt
+                elif is_absent:
+                    absent_students_count += 1
+                    exempted_fee_amount += s_fee
                 else:
                     unpaid_students_count += 1
                     monthly_pending += s_fee
@@ -164,6 +189,7 @@ class ReportService:
                 "student_count": c_val["student_count"],
                 "paid_count": c_val["paid_count"],
                 "unpaid_count": c_val["unpaid_count"],
+                "absent_count": c_val["absent_count"],
                 "collected_amount": float(c_val["collected_amount"]),
                 "pending_amount": float(c_val["pending_amount"]),
             }
@@ -171,7 +197,7 @@ class ReportService:
         ]
 
         monthly_pipeline: list[dict[str, Any]] = [
-            {"$match": {"status": "PAID"}},
+            {"$match": {"status": {"$in": ["PAID", "PARTIALLY PAID"]}}},
             {
                 "$group": {
                     "_id": "$month_year",
@@ -185,24 +211,40 @@ class ReportService:
 
         monthly_map: dict[str, dict[str, Any]] = {}
         all_time_collected = Decimal("0.00")
+        total_paid_invoices = 0
         for m_row in monthly_agg:
             m_key = str(m_row["_id"])
             amt = Decimal(str(m_row.get("collected_amount", 0))).quantize(
                 Decimal("0.01")
             )
+            p_cnt = int(m_row.get("paid_count", 0))
             all_time_collected += amt
+            total_paid_invoices += p_cnt
             monthly_map[m_key] = {
                 "month_year": m_key,
                 "month_label": format_month_label(m_key),
-                "paid_count": int(m_row.get("paid_count", 0)),
+                "paid_count": p_cnt,
                 "collected_amount": float(amt),
             }
 
         pending_admissions_count = self._db["admissions"].count_documents(
             {"status": "PENDING"}
         )
+        total_monthly_absences = self._db["monthly_absences"].count_documents(
+            {"status": "ABSENT FOR MONTH"}
+        )
 
-        year_str = resolved_month.split("-")[0] if "-" in resolved_month else "2027"
+        recent_payments_raw = list(
+            self._db["fee_payments"]
+            .find(
+                {"status": {"$in": ["PAID", "PARTIALLY PAID"]}},
+                {"_id": 0},
+            )
+            .sort([("payment_date", -1)])
+            .limit(10)
+        )
+
+        year_str = resolved_month.split("-")[0] if "-" in resolved_month else "2026"
         twelve_months = [f"{year_str}-{m:02d}" for m in range(1, 13)]
 
         return {
@@ -222,6 +264,10 @@ class ReportService:
             "missing_id_count": missing_id_count,
             "paid_students_count": paid_students_count,
             "unpaid_students_count": unpaid_students_count,
+            "absent_students_count": absent_students_count,
+            "exempted_fee_amount": float(exempted_fee_amount),
+            "total_monthly_absences": total_monthly_absences,
+            "total_paid_invoices": total_paid_invoices,
             "overdue_students_count": unpaid_students_count,
             "pending_admissions_count": pending_admissions_count,
             "monthly_revenue_collected": float(monthly_collected),
@@ -239,6 +285,7 @@ class ReportService:
             "batches": batches,
             "courses": batches,
             "monthly_breakdown": monthly_map,
+            "recent_payment_activity": recent_payments_raw,
         }
 
     def fee_ledger_matrix(
@@ -280,37 +327,82 @@ class ReportService:
                 }
             )
 
-        if status_filter and status_filter.strip().upper() in (
-            "PAID",
-            "UNPAID",
-            "PENDING",
-            "DUE",
-        ):
-            paid_docs = list(
-                self._db["fee_payments"].find(
-                    {"month_year": resolved_month, "status": "PAID"},
-                    {"student_key": 1, "student_id": 1, "_id": 0},
+        if status_filter and status_filter.strip().upper() not in ("", "ALL"):
+            sf_up = status_filter.strip().upper()
+            if sf_up in ("ABSENT", "ABSENT FOR MONTH"):
+                abs_docs = list(
+                    self._db["fee_payments"].find(
+                        {
+                            "month_year": resolved_month,
+                            "status": "ABSENT FOR MONTH",
+                        },
+                        {"student_key": 1, "student_id": 1, "_id": 0},
+                    )
                 )
-            )
-            paid_keys = [d["student_key"] for d in paid_docs if d.get("student_key")]
-            paid_codes = [d["student_id"] for d in paid_docs if d.get("student_id")]
-            if status_filter.strip().upper() == "PAID":
+                abs_keys = [d["student_key"] for d in abs_docs if d.get("student_key")]
+                abs_codes = [d["student_id"] for d in abs_docs if d.get("student_id")]
                 and_conds.append(
                     {
                         "$or": [
-                            {"id": {"$in": paid_keys}},
+                            {"id": {"$in": abs_keys}},
                             *(
-                                [{"student_id": {"$in": paid_codes}}]
-                                if paid_codes
+                                [{"student_id": {"$in": abs_codes}}]
+                                if abs_codes
                                 else []
                             ),
                         ]
                     }
                 )
-            else:
-                unpaid_cond: dict[str, Any] = {"id": {"$nin": paid_keys}}
-                if paid_codes:
-                    unpaid_cond["student_id"] = {"$nin": paid_codes}
+            elif sf_up in ("PAID", "PARTIALLY PAID", "PENDING CONFIRMATION"):
+                p_docs = list(
+                    self._db["fee_payments"].find(
+                        {"month_year": resolved_month, "status": sf_up},
+                        {"student_key": 1, "student_id": 1, "_id": 0},
+                    )
+                )
+                p_keys = [d["student_key"] for d in p_docs if d.get("student_key")]
+                p_codes = [d["student_id"] for d in p_docs if d.get("student_id")]
+                and_conds.append(
+                    {
+                        "$or": [
+                            {"id": {"$in": p_keys}},
+                            *(
+                                [{"student_id": {"$in": p_codes}}]
+                                if p_codes
+                                else []
+                            ),
+                        ]
+                    }
+                )
+            elif sf_up in ("UNPAID", "PENDING", "DUE"):
+                non_unpaid_docs = list(
+                    self._db["fee_payments"].find(
+                        {
+                            "month_year": resolved_month,
+                            "status": {
+                                "$in": [
+                                    "PAID",
+                                    "PARTIALLY PAID",
+                                    "ABSENT FOR MONTH",
+                                ]
+                            },
+                        },
+                        {"student_key": 1, "student_id": 1, "_id": 0},
+                    )
+                )
+                ex_keys = [
+                    d["student_key"]
+                    for d in non_unpaid_docs
+                    if d.get("student_key")
+                ]
+                ex_codes = [
+                    d["student_id"]
+                    for d in non_unpaid_docs
+                    if d.get("student_id")
+                ]
+                unpaid_cond: dict[str, Any] = {"id": {"$nin": ex_keys}}
+                if ex_codes:
+                    unpaid_cond["student_id"] = {"$nin": ex_codes}
                 and_conds.append(unpaid_cond)
 
         mongo_filter: dict[str, Any] = (
@@ -334,7 +426,6 @@ class ReportService:
         student_keys = [str(r["id"]) for r in student_rows]
         student_codes = [r["student_id"] for r in student_rows if r.get("student_id")]
 
-        # Fetch all 12 months for the requested `year` (plus `resolved_month`)
         months_header = [f"{year}-{m:02d}" for m in range(1, 13)]
         target_months_set = set(months_header) | {resolved_month}
 
@@ -363,7 +454,7 @@ class ReportService:
             s_uuid = str(s["id"])
             code = s.get("student_id") or ""
             contact = s.get("contact_number") or ""
-            course_val = s.get("course") or s.get("batch") or "GENERAL"
+            course_val = s.get("course") or s.get("batch") or "CERT"
             monthly_fee_float = float(Decimal(str(s.get("monthly_fee", 600))))
             pwd = s.get("password") or generate_student_passcode(
                 s["name"], code, contact
@@ -377,18 +468,28 @@ class ReportService:
             months_dict: dict[str, dict[str, Any]] = {}
             total_paid = 0.0
             unpaid_months_count = 0
+            absent_months_count = 0
 
             for m_key in months_header:
                 fp = fps_by_student_key.get(s_uuid, {}).get(m_key) or (
                     fps_by_student_code.get(code, {}).get(m_key) if code else None
                 )
-                is_paid = bool(fp and fp.get("status") == "PAID")
-                status_str = "PAID" if is_paid else "UNPAID"
+                status_str = (
+                    str(fp.get("status") or "UNPAID").upper() if fp else "UNPAID"
+                )
+                is_paid = status_str in ("PAID", "PARTIALLY PAID")
+                is_absent = status_str == "ABSENT FOR MONTH"
+
                 p_date = fp.get("payment_date") if fp else None
+                inv_date = fp.get("invoice_date") if fp else None
                 amt = (
-                    float(Decimal(str(fp.get("amount", monthly_fee_float))))
-                    if fp
-                    else monthly_fee_float
+                    0.0
+                    if is_absent
+                    else (
+                        float(Decimal(str(fp.get("amount", monthly_fee_float))))
+                        if fp
+                        else monthly_fee_float
+                    )
                 )
                 p_mode = (
                     fp.get("payment_mode")
@@ -402,19 +503,46 @@ class ReportService:
                 )
                 if is_paid:
                     total_paid += amt
+                elif is_absent:
+                    absent_months_count += 1
                 else:
                     unpaid_months_count += 1
 
                 months_dict[m_key] = {
                     "id": str(fp["id"]) if fp else None,
+                    "invoice_number": fp.get("invoice_number") if fp else None,
                     "status": status_str,
                     "amount": amt,
+                    "fee_amount": float(fp.get("fee_amount", monthly_fee_float))
+                    if fp
+                    else monthly_fee_float,
+                    "discount": float(fp.get("discount", 0)) if fp else 0.0,
+                    "remaining_balance": float(fp.get("remaining_balance", 0))
+                    if fp
+                    else (0.0 if (is_paid or is_absent) else monthly_fee_float),
                     "payment_mode": p_mode,
                     "received_by": fp.get("received_by") if fp else None,
+                    "generated_by_name": fp.get("generated_by_name") if fp else None,
+                    "generated_by_admin_id": fp.get("generated_by_admin_id")
+                    if fp
+                    else None,
+                    "generated_by_role": fp.get("generated_by_role") if fp else None,
+                    "reported_by_teacher": fp.get("reported_by_teacher")
+                    if fp
+                    else None,
+                    "whatsapp_delivery_status": fp.get("whatsapp_delivery_status")
+                    if fp
+                    else None,
+                    "whatsapp_url": fp.get("whatsapp_url") if fp else None,
                     "razorpay_order_id": fp.get("razorpay_order_id") if fp else None,
                     "razorpay_payment_id": fp.get("razorpay_payment_id")
                     if fp
                     else None,
+                    "invoice_date": (
+                        inv_date.isoformat()
+                        if isinstance(inv_date, datetime)
+                        else inv_date
+                    ),
                     "payment_date": (
                         p_date.isoformat()
                         if isinstance(p_date, datetime)
@@ -429,11 +557,16 @@ class ReportService:
                     if code
                     else None
                 )
-                is_act_paid = bool(fp_act and fp_act.get("status") == "PAID")
+                act_status = (
+                    str(fp_act.get("status") or "UNPAID").upper()
+                    if fp_act
+                    else "UNPAID"
+                )
                 p_act_date = fp_act.get("payment_date") if fp_act else None
                 active_cell = {
                     "id": str(fp_act["id"]) if fp_act else None,
-                    "status": "PAID" if is_act_paid else "UNPAID",
+                    "invoice_number": fp_act.get("invoice_number") if fp_act else None,
+                    "status": act_status,
                     "amount": (
                         float(Decimal(str(fp_act.get("amount", monthly_fee_float))))
                         if fp_act
@@ -441,6 +574,19 @@ class ReportService:
                     ),
                     "payment_mode": fp_act.get("payment_mode") if fp_act else None,
                     "received_by": fp_act.get("received_by") if fp_act else None,
+                    "generated_by_name": fp_act.get("generated_by_name")
+                    if fp_act
+                    else None,
+                    "generated_by_admin_id": fp_act.get("generated_by_admin_id")
+                    if fp_act
+                    else None,
+                    "generated_by_role": fp_act.get("generated_by_role")
+                    if fp_act
+                    else None,
+                    "whatsapp_delivery_status": fp_act.get("whatsapp_delivery_status")
+                    if fp_act
+                    else None,
+                    "whatsapp_url": fp_act.get("whatsapp_url") if fp_act else None,
                     "payment_date": (
                         p_act_date.isoformat()
                         if isinstance(p_act_date, datetime)
@@ -462,7 +608,7 @@ class ReportService:
                     "address": s.get("address") or "",
                     "course": course_val,
                     "batch": course_val,
-                    "admission_date": str(s.get("admission_date") or "2027-01-01")[:10],
+                    "admission_date": str(s.get("admission_date") or "2026-01-10")[:10],
                     "monthly_fee": monthly_fee_float,
                     "fee_status": active_cell["status"],
                     "month": resolved_month,
@@ -475,9 +621,20 @@ class ReportService:
                     "active_payment_date": active_cell.get("payment_date"),
                     "active_payment_mode": active_cell.get("payment_mode"),
                     "active_received_by": active_cell.get("received_by"),
+                    "active_invoice_number": active_cell.get("invoice_number"),
+                    "active_generated_by_name": active_cell.get("generated_by_name"),
+                    "active_generated_by_admin_id": active_cell.get(
+                        "generated_by_admin_id"
+                    ),
+                    "active_generated_by_role": active_cell.get("generated_by_role"),
+                    "active_whatsapp_status": active_cell.get(
+                        "whatsapp_delivery_status"
+                    ),
+                    "active_whatsapp_url": active_cell.get("whatsapp_url"),
                     "months": months_dict,
                     "total_paid": round(total_paid, 2),
                     "unpaid_months_count": unpaid_months_count,
+                    "absent_months_count": absent_months_count,
                 }
             )
 

@@ -87,12 +87,14 @@ export function PublicHeader() {
 
       {/* Main Navigation Bar */}
       <div className="mx-auto flex h-18 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Brand Identity */}
+        {/* Brand Identity with Official Brightway Logo */}
         <Link href="/" className="flex items-center gap-3.5 group">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#1E3A8A] to-[#2563EB] text-[#FBBF24] shadow-md ring-2 ring-[#F59E0B]/30 transition-transform group-hover:scale-105">
-            <GraduationCap className="h-6 w-6" />
-          </div>
-          <div className="flex flex-col">
+          <img
+            src="/brightway-logo.png"
+            alt="Brightway Computer Education — The Right Way of Learning"
+            className="h-12 w-auto object-contain rounded-lg shadow-xs transition-transform group-hover:scale-105"
+          />
+          <div className="hidden sm:flex flex-col">
             <span className="font-display text-lg sm:text-xl font-black tracking-tight text-[#1E3A8A] leading-none">
               BRIGHTWAY
             </span>

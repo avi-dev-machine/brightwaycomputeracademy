@@ -82,9 +82,12 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/student", request.url));
   }
 
-  // Restricted ADMIN can ONLY access /admin/fees (Monthly Fee Management)
+  // Fee Admin (ADMIN) can access /admin/fees (Monthly Fee & Bill Management) and /admin/absences (Monthly Absence Tracker)
   if (isAdminRoute && isRestrictedAdmin) {
-    if (!pathname.startsWith("/admin/fees")) {
+    if (
+      !pathname.startsWith("/admin/fees") &&
+      !pathname.startsWith("/admin/absences")
+    ) {
       return NextResponse.redirect(new URL("/admin/fees", request.url));
     }
   }

@@ -251,8 +251,8 @@ class StudentService:
 
         active_payment = payments_by_month.get(resolved_month)
         current_month_status = (
-            "PAID"
-            if (active_payment and active_payment["status"] == "PAID")
+            str(active_payment["status"])
+            if (active_payment and active_payment.get("status"))
             else "UNPAID"
         )
 
@@ -265,9 +265,15 @@ class StudentService:
         for m_key in all_months:
             existing = payments_by_month.get(m_key)
             status_val = (
-                "PAID" if (existing and existing["status"] == "PAID") else "UNPAID"
+                str(existing["status"])
+                if (existing and existing.get("status"))
+                else "UNPAID"
             )
-            amt_val = existing["amount"] if existing else monthly_fee_float
+            amt_val = (
+                0.0
+                if status_val == "ABSENT FOR MONTH"
+                else (existing["amount"] if existing else monthly_fee_float)
+            )
             m_num = m_key.split("-")[1] if "-" in m_key else "12"
             monthly_ledger.append(
                 {

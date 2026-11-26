@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     supabase_jwt_secret: SecretStr = SecretStr("brightway-local-jwt-secret-key-2026")
     jwt_audience: str = "authenticated"
 
+    super_admin_email: str = "rgvcsm.kolkata@gmail.com"
+    google_client_id: str = ""
+    google_client_secret: SecretStr = SecretStr("")
+
     mongodb_uri: SecretStr = SecretStr(DEFAULT_MONGODB_URI)
     mongodb_db_name: str = "brightway"
 
@@ -114,6 +118,15 @@ class Settings(BaseSettings):
         if self.storage_backend:
             return self.storage_backend
         return "local"
+
+    @property
+    def allowed_super_admin_emails(self) -> set[str]:
+        raw = (self.super_admin_email or "rgvcsm.kolkata@gmail.com").strip()
+        return {
+            e.strip().lower()
+            for e in raw.split(",")
+            if e.strip() and "@" in e.strip()
+        }
 
 
 @lru_cache

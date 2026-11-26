@@ -11,7 +11,7 @@ import {
 import { useRouter } from "next/navigation";
 import { authApi } from "@/lib/api/auth";
 import { UNAUTHORIZED_EVENT } from "@/lib/api/client";
-import type { LoginRequest, MeOut, Role } from "@/types/api";
+import type { GoogleLoginRequest, LoginRequest, MeOut, Role } from "@/types/api";
 
 interface AuthContextType {
   user: MeOut | null;
@@ -19,6 +19,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   role: Role | null;
   login: (credentials: LoginRequest) => Promise<MeOut>;
+  googleLogin: (payload: GoogleLoginRequest) => Promise<MeOut>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
 }
@@ -66,6 +67,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return loggedInUser;
   };
 
+  const googleLogin = async (payload: GoogleLoginRequest) => {
+    const loggedInUser = await authApi.googleLogin(payload);
+    setUser(loggedInUser);
+    return loggedInUser;
+  };
+
   const logout = async () => {
     try {
       await authApi.logout();
@@ -83,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: !!user,
         role: user?.role ?? null,
         login,
+        googleLogin,
         logout,
         refreshSession,
       }}

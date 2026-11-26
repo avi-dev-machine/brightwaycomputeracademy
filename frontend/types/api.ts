@@ -64,13 +64,18 @@ export interface MeOut {
   user_id: UUID;
   email: string | null;
   role: Role;
+  admin_id?: string | null;
+  role_label?: string | null;
   student_id: UUID | null;
   student_code?: string | null;
   teacher_id: UUID | null;
   display_name: string | null;
   contact_number?: string | null;
+  course?: string | null;
   batch?: string | null;
   monthly_fee?: number | null;
+  fee_status?: string | null;
+  month?: string | null;
   photo_url?: string | null;
 }
 
@@ -78,6 +83,14 @@ export interface LoginRequest {
   identifier?: string;
   email?: string;
   password: string;
+}
+
+export interface GoogleLoginRequest {
+  credential?: string;
+  id_token?: string;
+  access_token?: string;
+  email?: string;
+  name?: string;
 }
 
 /* ----------------------------------------------------------------- students */

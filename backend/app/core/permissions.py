@@ -51,6 +51,13 @@ def assert_super_admin(user: CurrentUser) -> None:
         )
 
 
+def assert_admin(user: CurrentUser) -> None:
+    if user.role not in (Role.SUPER_ADMIN, Role.ADMIN):
+        raise AuthorizationError(
+            "Only authorised Super Admin or Fee Admin has permission to perform this action."
+        )
+
+
 def assert_student_self_or_staff(
     user: CurrentUser,
     *,

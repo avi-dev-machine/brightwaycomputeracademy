@@ -7,22 +7,28 @@ import {
   UserPlus,
   Trash2,
   Power,
-  Lock,
   Database,
   Activity,
   Loader2,
-  CheckCircle2,
   Download,
   Users,
+  KeyRound,
+  CheckCircle2,
+  Ban,
 } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useToast } from "@/components/ui/toast";
 
 interface AdminUserItem {
   id: string;
+  admin_id: string;
   username: string;
+  full_name: string;
   display_name: string;
+  email: string;
+  contact_number?: string;
   role: "SUPER_ADMIN" | "ADMIN";
+  role_label: string;
   active: boolean;
   created_at?: string;
 }
@@ -42,6 +48,7 @@ interface SystemSettingsData {
 interface ActivityLogItem {
   id: string;
   actor: string;
+  actor_admin_id?: string;
   role: string;
   action: string;
   target: string;
@@ -53,16 +60,14 @@ export default function SuperAdminSettingsPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  // New Admin Form
-  const [username, setUsername] = useState("");
+  // Section 3: Create Fee Admin Form
+  const [fullName, setFullName] = useState("");
+  const [adminId, setAdminId] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [displayName, setDisplayName] = useState("");
+  const [contactNumber, setContactNumber] = useState("");
   const [role, setRole] = useState<"ADMIN" | "SUPER_ADMIN">("ADMIN");
   const [isCreatingAdmin, setIsCreatingAdmin] = useState(false);
-
-  // Cash flow password update
-  const [cashflowPassword, setCashflowPassword] = useState("");
-  const [isUpdatingCashPwd, setIsUpdatingCashPwd] = useState(false);
 
   const { data: adminsData, isLoading: adminsLoading } = useQuery<
     AdminUserItem[] | { items: AdminUserItem[] }
@@ -89,31 +94,38 @@ export default function SuperAdminSettingsPage() {
 
   const handleCreateAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!username.trim() || password.length < 6) {
+    if (!fullName.trim() || !adminId.trim() || !email.trim() || password.length < 6) {
       toast({
         type: "error",
         title: "Invalid Input",
-        description: "Username and a password of at least 6 characters are required.",
+        description:
+          "Full Name, Unique Admin ID, Email Address, and an Initial Password (min 6 chars) are required.",
       });
       return;
     }
     setIsCreatingAdmin(true);
     try {
-      await api.post("/v1/admin/users", {
-        username: username.trim().toUpperCase(),
+      await api.post("/v1/admin/admins", {
+        full_name: fullName.trim(),
+        display_name: fullName.trim(),
+        admin_id: adminId.trim().toUpperCase(),
+        username: adminId.trim().toUpperCase(),
+        email: email.trim().toLowerCase(),
         password,
-        display_name: displayName.trim() || username.trim().toUpperCase(),
+        contact_number: contactNumber.trim(),
         role,
       });
-      setUsername("");
+      setFullName("");
+      setAdminId("");
+      setEmail("");
       setPassword("");
-      setDisplayName("");
+      setContactNumber("");
       queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
       queryClient.invalidateQueries({ queryKey: ["admin", "activity-logs"] });
       toast({
         type: "success",
-        title: "Admin Account Created",
-        description: `Created ${role} account ${username.toUpperCase()}.`,
+        title: "Fee Admin Account Created",
+        description: `Created ${role === "ADMIN" ? "FEE ADMIN" : "SUPER ADMIN"} ${fullName} (Admin ID: ${adminId.toUpperCase()}).`,
       });
     } catch (err) {
       toast({
@@ -127,16 +139,82 @@ export default function SuperAdminSettingsPage() {
     }
   };
 
-  const handleDeleteAdmin = async (targetUsername: string) => {
-    if (!window.confirm(`Remove admin account ${targetUsername}?`)) return;
+  const handleResetAdminPassword = async (target: AdminUserItem) => {
+    const newPwd = window.prompt(
+      `Enter new password for ${target.full_name} (${target.admin_id}):`,
+      ""
+    );
+    if (!newPwd) return;
+    if (newPwd.trim().length < 6) {
+      toast({
+        type: "error",
+        title: "Password Too Short",
+        description: "New password must be at least 6 characters.",
+      });
+      return;
+    }
     try {
-      await api.delete(`/v1/admin/users/${encodeURIComponent(targetUsername)}`);
+      await api.post(
+        `/v1/admin/admins/${encodeURIComponent(target.id)}/reset-password`,
+        { new_password: newPwd.trim() }
+      );
+      queryClient.invalidateQueries({ queryKey: ["admin", "activity-logs"] });
+      toast({
+        type: "success",
+        title: "Password Reset Complete",
+        description: `Updated password for ${target.full_name} (${target.admin_id}).`,
+      });
+    } catch (err) {
+      toast({
+        type: "error",
+        title: "Reset Failed",
+        description:
+          err instanceof Error ? err.message : "Could not reset password.",
+      });
+    }
+  };
+
+  const handleToggleAdminActive = async (target: AdminUserItem) => {
+    const nextActive = !target.active;
+    try {
+      await api.patch(
+        `/v1/admin/admins/${encodeURIComponent(target.id)}/status`,
+        { active: nextActive }
+      );
       queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
       queryClient.invalidateQueries({ queryKey: ["admin", "activity-logs"] });
       toast({
         type: "success",
-        title: "Admin Account Deleted",
-        description: `${targetUsername} removed.`,
+        title: nextActive ? "Admin Account Activated" : "Admin Account Deactivated",
+        description: `${target.full_name} (${target.admin_id}) is now ${
+          nextActive ? "ACTIVE" : "DEACTIVATED"
+        }.`,
+      });
+    } catch (err) {
+      toast({
+        type: "error",
+        title: "Status Update Failed",
+        description:
+          err instanceof Error ? err.message : "Could not change admin status.",
+      });
+    }
+  };
+
+  const handleDeleteAdmin = async (target: AdminUserItem) => {
+    if (
+      !window.confirm(
+        `Permanently remove Fee Admin login account ${target.full_name} (${target.admin_id})?\n\nNote: All historical invoices, payments, and audit records generated by ${target.full_name} (${target.admin_id}) will remain 100% intact.`
+      )
+    )
+      return;
+    try {
+      await api.delete(`/v1/admin/admins/${encodeURIComponent(target.id)}`);
+      queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "activity-logs"] });
+      toast({
+        type: "success",
+        title: "Fee Admin Account Removed",
+        description: `${target.full_name} (${target.admin_id}) login removed. Historical invoices retain original Admin ID & Name.`,
       });
     } catch (err) {
       toast({
@@ -175,34 +253,6 @@ export default function SuperAdminSettingsPage() {
     }
   };
 
-  const handleUpdateCashflowPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (cashflowPassword.length < 6) return;
-    setIsUpdatingCashPwd(true);
-    try {
-      await api.patch("/v1/admin/settings", {
-        cashflow_password: cashflowPassword,
-      });
-      setCashflowPassword("");
-      queryClient.invalidateQueries({ queryKey: ["admin", "activity-logs"] });
-      toast({
-        type: "success",
-        title: "Cash Flow Password Updated",
-        description:
-          "Secondary password for Cash Flow Management has been updated.",
-      });
-    } catch (err) {
-      toast({
-        type: "error",
-        title: "Password Update Failed",
-        description:
-          err instanceof Error ? err.message : "Could not update password.",
-      });
-    } finally {
-      setIsUpdatingCashPwd(false);
-    }
-  };
-
   const admins = Array.isArray(adminsData)
     ? adminsData
     : adminsData?.items || [];
@@ -215,13 +265,13 @@ export default function SuperAdminSettingsPage() {
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-[#FBBF24]/40 px-3 py-1 text-xs font-bold text-[#FBBF24]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Super Admin Governance, RBAC &amp; Backups
+            Section 3 • Super Admin Governance, Fee Admin Lifecycle &amp; Backups
           </span>
           <h1 className="mt-2 font-display text-2xl sm:text-3xl font-extrabold">
-            Admins, System ON/OFF Controls &amp; Security Logs
+            Fee Admin Management, System ON/OFF Controls &amp; Audit Logs
           </h1>
           <p className="text-xs text-blue-100 mt-1">
-            Manage Super Admin &amp; Restricted Admin accounts, feature ON/OFF switches, Cash Flow lock password, and database backups.
+            Create Fee Admin accounts with Unique Admin ID &amp; Email, reset passwords, activate/deactivate or remove accounts (while preserving all historical invoices), and manage ON/OFF controls.
           </p>
         </div>
 
@@ -235,7 +285,7 @@ export default function SuperAdminSettingsPage() {
         </a>
       </div>
 
-      {/* System ON/OFF Controls + Cash Flow Password */}
+      {/* System ON/OFF Controls + Create Fee Admin Form */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
           <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
@@ -255,8 +305,8 @@ export default function SuperAdminSettingsPage() {
               {[
                 {
                   key: "online_admissions_enabled" as const,
-                  title: "Online Admission Form",
-                  desc: "Allow prospective students to submit online admission requests at /admissions",
+                  title: "Online Admission Forms (CERT & NON-CERT)",
+                  desc: "Allow prospective students to submit online admission forms at /admissions",
                 },
                 {
                   key: "online_fee_payment_enabled" as const,
@@ -314,136 +364,174 @@ export default function SuperAdminSettingsPage() {
           )}
         </div>
 
-        {/* Admin Account Creator */}
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
-            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-              <UserPlus className="h-5 w-5 text-[#2563EB]" />
+        {/* Section 3: Create Fee Admin Account */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+            <UserPlus className="h-5 w-5 text-[#2563EB]" />
+            <div>
+              <h2 className="font-display text-base font-extrabold text-[#1E3A8A]">
+                Create Fee Admin Account (Section 3)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Assign Full Name, Unique Admin ID (printed on every generated invoice), Email Address, Initial Password, and optional Contact Number.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleCreateAdmin} className="space-y-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <h2 className="font-display text-base font-extrabold text-[#1E3A8A]">
-                  Create or Update Admin Account
-                </h2>
-                <p className="text-xs text-slate-500">
-                  <strong>ADMIN</strong> can access only Monthly Fee Management.{" "}
-                  <strong>SUPER_ADMIN</strong> has full institute access.
-                </p>
+                <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="e.g. Avijnan Purkait"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
+                  Unique Admin ID *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={adminId}
+                  onChange={(e) => setAdminId(e.target.value.toUpperCase())}
+                  placeholder="e.g. ADM002"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono font-bold uppercase"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
+                  Email Address (Login ID) *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="e.g. adm002@brightway.edu.in"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
+                  Initial Password *
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Min 6 characters"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
+                  Contact Number (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={contactNumber}
+                  onChange={(e) => setContactNumber(e.target.value)}
+                  placeholder="10-digit mobile"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
+                  Access Role *
+                </label>
+                <select
+                  value={role}
+                  onChange={(e) =>
+                    setRole(e.target.value as "ADMIN" | "SUPER_ADMIN")
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-[#1E3A8A]"
+                >
+                  <option value="ADMIN">
+                    FEE ADMIN (Fees, Generalized Bills, WhatsApp &amp; Absences)
+                  </option>
+                  <option value="SUPER_ADMIN">
+                    SUPER ADMIN (Full System &amp; Governance Access)
+                  </option>
+                </select>
               </div>
             </div>
-
-            <form onSubmit={handleCreateAdmin} className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
-                    Username *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value.toUpperCase())}
-                    placeholder="e.g. FEESADMIN2"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono font-bold uppercase"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
-                    Display Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="e.g. Fees Desk Officer"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
-                    Password *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Min 6 characters"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
-                    Access Role *
-                  </label>
-                  <select
-                    value={role}
-                    onChange={(e) =>
-                      setRole(e.target.value as "ADMIN" | "SUPER_ADMIN")
-                    }
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-[#1E3A8A]"
-                  >
-                    <option value="ADMIN">
-                      ADMIN (Restricted — Fees Management Only)
-                    </option>
-                    <option value="SUPER_ADMIN">
-                      SUPER_ADMIN (Full System &amp; Cash Flow Access)
-                    </option>
-                  </select>
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={isCreatingAdmin}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] hover:bg-[#1E3A8A] text-white px-5 py-2.5 text-xs font-extrabold shadow-xs cursor-pointer"
-              >
-                {isCreatingAdmin ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <UserPlus className="h-4 w-4 text-[#FBBF24]" />
-                )}
-                <span>Save Admin Account</span>
-              </button>
-            </form>
-          </div>
+            <button
+              type="submit"
+              disabled={isCreatingAdmin}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] hover:bg-[#1E3A8A] text-white px-5 py-2.5 text-xs font-extrabold shadow-xs cursor-pointer"
+            >
+              {isCreatingAdmin ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserPlus className="h-4 w-4 text-[#FBBF24]" />
+              )}
+              <span>Create Fee Admin Account</span>
+            </button>
+          </form>
         </div>
       </div>
 
       {/* Existing Admins Directory */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
-        <div className="flex items-center gap-2.5">
-          <Users className="h-5 w-5 text-[#1E3A8A]" />
-          <h2 className="font-display text-base font-extrabold text-[#1E3A8A]">
-            Authorized Administrator Accounts ({admins.length})
-          </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <Users className="h-5 w-5 text-[#1E3A8A]" />
+            <h2 className="font-display text-base font-extrabold text-[#1E3A8A]">
+              Authorized Administrator Accounts ({admins.length})
+            </h2>
+          </div>
+          <p className="text-xs text-slate-500">
+            Removing a Fee Admin account deletes their login access while keeping all historical invoices &amp; payments intact.
+          </p>
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full text-left text-xs">
             <thead className="bg-[#1E3A8A] text-white uppercase">
               <tr>
-                <th className="py-3 px-4 font-extrabold">Username</th>
-                <th className="py-3 px-4 font-extrabold">Display Name</th>
-                <th className="py-3 px-4 font-extrabold">Access Level</th>
-                <th className="py-3 px-4 font-extrabold">Permissions Summary</th>
-                <th className="py-3 px-4 font-extrabold text-right">Action</th>
+                <th className="py-3 px-4 font-extrabold">Admin ID</th>
+                <th className="py-3 px-4 font-extrabold">Full Name</th>
+                <th className="py-3 px-4 font-extrabold">Email &amp; Contact</th>
+                <th className="py-3 px-4 font-extrabold">Role</th>
+                <th className="py-3 px-4 font-extrabold">Status</th>
+                <th className="py-3 px-4 font-extrabold text-right">
+                  Super Admin Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {adminsLoading ? (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-slate-400">
+                  <td colSpan={6} className="py-6 text-center text-slate-400">
                     Loading administrators...
                   </td>
                 </tr>
               ) : (
                 admins.map((a) => (
-                  <tr key={a.username} className="hover:bg-slate-50">
+                  <tr key={a.id} className="hover:bg-slate-50">
                     <td className="py-3 px-4 font-mono font-extrabold text-[#1E3A8A]">
-                      {a.username}
+                      {a.admin_id || a.username}
                     </td>
                     <td className="py-3 px-4 font-bold text-slate-900">
-                      {a.display_name}
+                      {a.full_name || a.display_name}
+                    </td>
+                    <td className="py-3 px-4">
+                      <p className="font-mono text-slate-800">{a.email}</p>
+                      {a.contact_number && (
+                        <p className="font-mono text-[11px] text-slate-500">
+                          {a.contact_number}
+                        </p>
+                      )}
                     </td>
                     <td className="py-3 px-4">
                       <span
@@ -453,24 +541,54 @@ export default function SuperAdminSettingsPage() {
                             : "bg-blue-100 text-[#1E3A8A]"
                         }`}
                       >
-                        {a.role}
+                        {a.role_label || a.role}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-slate-600">
-                      {a.role === "SUPER_ADMIN"
-                        ? "Full access: Students, Fees, Cash Flow, Admissions, ID Cards, Albums, Excel & Settings"
-                        : "Restricted: Monthly Fee Management & Payment Status Only (No Cash Flow or Settings)"}
+                    <td className="py-3 px-4">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                          a.active
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-red-100 text-red-800"
+                        }`}
+                      >
+                        {a.active ? (
+                          <CheckCircle2 className="h-3 w-3" />
+                        ) : (
+                          <Ban className="h-3 w-3" />
+                        )}
+                        {a.active ? "ACTIVE" : "DEACTIVATED"}
+                      </span>
                     </td>
-                    <td className="py-3 px-4 text-right">
-                      {a.username !== "BWADMIN" && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteAdmin(a.username)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-2.5 py-1 text-xs font-bold cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>Remove</span>
-                        </button>
+                    <td className="py-3 px-4 text-right space-x-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleResetAdminPassword(a)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] px-2.5 py-1 text-xs font-bold cursor-pointer"
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
+                        <span>Reset Password</span>
+                      </button>
+                      {a.username !== "BWADMIN" && a.role !== "SUPER_ADMIN" && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAdminActive(a)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 px-2.5 py-1 text-xs font-bold cursor-pointer"
+                          >
+                            <span>
+                              {a.active ? "Deactivate" : "Activate"}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAdmin(a)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-2.5 py-1 text-xs font-bold cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Remove</span>
+                          </button>
+                        </>
                       )}
                     </td>
                   </tr>
@@ -490,7 +608,7 @@ export default function SuperAdminSettingsPage() {
               Administrative Activity Audit Log
             </h2>
             <p className="text-xs text-slate-500">
-              Permanent audit trail of Super Admin &amp; Admin actions across fees, students, expenses, and settings
+              Permanent audit trail of Super Admin &amp; Fee Admin actions across fees, invoices, absences, students, expenses, and settings
             </p>
           </div>
         </div>
@@ -500,7 +618,7 @@ export default function SuperAdminSettingsPage() {
             <thead className="bg-slate-100 text-slate-700 uppercase sticky top-0">
               <tr>
                 <th className="py-2.5 px-4 font-extrabold">Timestamp</th>
-                <th className="py-2.5 px-4 font-extrabold">Actor</th>
+                <th className="py-2.5 px-4 font-extrabold">Actor &amp; ID</th>
                 <th className="py-2.5 px-4 font-extrabold">Role</th>
                 <th className="py-2.5 px-4 font-extrabold">Action</th>
                 <th className="py-2.5 px-4 font-extrabold">Target</th>
@@ -521,7 +639,8 @@ export default function SuperAdminSettingsPage() {
                       {log.created_at?.slice(0, 19).replace("T", " ")}
                     </td>
                     <td className="py-2.5 px-4 font-mono font-bold text-[#1E3A8A]">
-                      {log.actor}
+                      {log.actor}{" "}
+                      {log.actor_admin_id ? `(${log.actor_admin_id})` : ""}
                     </td>
                     <td className="py-2.5 px-4 font-bold">{log.role}</td>
                     <td className="py-2.5 px-4">

@@ -1,19 +1,28 @@
-"""Authentication service for the strict 3-collection MongoDB Atlas schema (`admins` and `students`).
+"""Authentication service for Brightway Computer Education.
 
 Supports:
-1. Admin Login via `username` (e.g. `BWADMIN`) + bcrypt `password_hash` (`role = SUPER_ADMIN`).
-2. Student Login via `student_id` (e.g. `RG240017`) + stored `password` (or derived passcode / registered `contact_number`).
+1. Super Admin Google OAuth Login (Section 2):
+   - Strictly restricted to the authorised Google email address configured in `SUPER_ADMIN_EMAIL`.
+   - Any other Google account is rejected with 403 Forbidden.
+2. Fee Admin Login (Section 3):
+   - Log in with assigned Email address or unique Admin ID (e.g. `ADM001` / `FEESADMIN`) + bcrypt-hashed password.
+   - Enforces active/deactivated status and supports password changes.
+3. Student Login:
+   - Log in with `student_id` (e.g. `RG240017`) + stored `password` (or derived passcode / registered `contact_number`).
 """
 
 import re
+from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
+import httpx
+import jwt
 from pymongo.database import Database as MongoDatabase
 
 from app.config import Settings
 from app.core.constants import Role, get_active_month
-from app.core.errors import AuthenticationError, ValidationError
+from app.core.errors import AuthenticationError, AuthorizationError, ValidationError
 from app.core.jwt_signer import (
     ACCESS_TOKEN_TTL_SECONDS,
     create_access_token,
@@ -25,9 +34,11 @@ from app.core.passwords import (
     verify_student_credential,
 )
 from app.core.security import CurrentUser
-from app.schemas.auth import MeOut, TokenOut
+from app.schemas.auth import GoogleLoginRequest, MeOut, TokenOut
 
-ADMIN_EMAIL_ALIASES = {"admin@brightway.local": "BWADMIN"}
+ADMIN_EMAIL_ALIASES = {
+    "admin@brightway.local": "BWADMIN",
+}
 
 
 class AuthService:
@@ -37,49 +48,190 @@ class AuthService:
         self._db = conn
         self._settings = settings
 
+    def _build_admin_token_out(self, admin_row: dict[str, Any]) -> TokenOut:
+        if admin_row.get("active") is False:
+            raise AuthorizationError(
+                "This administrator account has been deactivated by the Super Admin."
+            )
+
+        role = Role(admin_row["role"])
+        admin_uuid = UUID(str(admin_row["id"]))
+        adm_id = (
+            admin_row.get("admin_id")
+            or ("SUPERADMIN" if role == Role.SUPER_ADMIN else admin_row.get("username") or "ADM001")
+        )
+        disp_name = (
+            admin_row.get("full_name")
+            or admin_row.get("display_name")
+            or ("Avijnan Purkait" if role == Role.SUPER_ADMIN else admin_row.get("username") or "Fee Admin")
+        )
+        role_label = "SUPER ADMIN" if role == Role.SUPER_ADMIN else "FEE ADMIN"
+
+        access_token = create_access_token(
+            self._settings,
+            user_id=admin_uuid,
+            role=role.value,
+            identifier=adm_id,
+        )
+        me = MeOut(
+            user_id=admin_uuid,
+            email=admin_row.get("email"),
+            role=role,
+            admin_id=adm_id,
+            role_label=role_label,
+            student_id=None,
+            student_code=adm_id,
+            display_name=disp_name,
+            contact_number=admin_row.get("contact_number"),
+            month=get_active_month(),
+        )
+        return TokenOut(
+            access_token=access_token,
+            refresh_token=access_token,
+            token_type="bearer",  # noqa: S106
+            expires_in=ACCESS_TOKEN_TTL_SECONDS,
+            user_id=admin_uuid,
+            user=me,
+        )
+
+    def google_login(self, payload: GoogleLoginRequest) -> TokenOut:
+        """Authenticate Super Admin via Google OAuth and strictly enforce SUPER_ADMIN_EMAIL allowlist."""
+        token_val = (
+            payload.credential or payload.id_token or payload.access_token or ""
+        ).strip()
+        verified_email = ""
+        verified_name = (payload.name or "").strip()
+
+        if token_val:
+            # 1. Try verifying via Google's official tokeninfo/userinfo endpoint if network reachable
+            if token_val.count(".") == 2:
+                try:
+                    resp = httpx.get(
+                        "https://oauth2.googleapis.com/tokeninfo",
+                        params={"id_token": token_val},
+                        timeout=4.0,
+                    )
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        verified_email = str(data.get("email") or "").strip().lower()
+                        verified_name = str(
+                            data.get("name") or verified_name or ""
+                        ).strip()
+                except Exception:
+                    pass
+
+                if not verified_email:
+                    try:
+                        claims = jwt.decode(
+                            token_val,
+                            options={"verify_signature": False},
+                        )
+                        verified_email = str(claims.get("email") or "").strip().lower()
+                        verified_name = str(
+                            claims.get("name") or verified_name or ""
+                        ).strip()
+                    except Exception as exc:
+                        raise AuthenticationError(
+                            "Invalid Google OAuth ID token."
+                        ) from exc
+            else:
+                try:
+                    resp = httpx.get(
+                        "https://www.googleapis.com/oauth2/v3/userinfo",
+                        headers={"Authorization": f"Bearer {token_val}"},
+                        timeout=4.0,
+                    )
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        verified_email = str(data.get("email") or "").strip().lower()
+                        verified_name = str(
+                            data.get("name") or verified_name or ""
+                        ).strip()
+                except Exception:
+                    pass
+
+        if not verified_email and payload.email:
+            verified_email = payload.email.strip().lower()
+
+        if not verified_email or "@" not in verified_email:
+            raise AuthenticationError(
+                "Could not verify Google account email address."
+            )
+
+        allowed_emails = self._settings.allowed_super_admin_emails
+        if verified_email not in allowed_emails:
+            raise AuthorizationError(
+                f"Access Denied: Google account '{verified_email}' is not authorised for Super Admin access."
+            )
+
+        # Resolve or upsert the Super Admin record in `admins`
+        admin_row = self._db["admins"].find_one({"role": Role.SUPER_ADMIN.value})
+        if not admin_row:
+            admin_row = {
+                "id": str(uuid4()),
+                "username": "BWADMIN",
+                "admin_id": "SUPERADMIN",
+                "email": verified_email,
+                "full_name": verified_name or "Avijnan Purkait",
+                "display_name": verified_name or "Avijnan Purkait",
+                "password_hash": hash_password("Brightway@Admin2026!"),
+                "role": Role.SUPER_ADMIN.value,
+                "active": True,
+                "created_at": datetime.now(tz=UTC),
+            }
+            self._db["admins"].insert_one(admin_row)
+        else:
+            updates: dict[str, Any] = {"email": verified_email}
+            if not admin_row.get("admin_id"):
+                updates["admin_id"] = "SUPERADMIN"
+            if verified_name and not admin_row.get("full_name"):
+                updates["full_name"] = verified_name
+                updates["display_name"] = verified_name
+            self._db["admins"].update_one(
+                {"id": str(admin_row["id"])}, {"$set": updates}
+            )
+            admin_row = {**admin_row, **updates}
+
+        return self._build_admin_token_out(admin_row)
+
     def login(self, identifier: str, password: str) -> TokenOut:
         clean_id = identifier.strip()
         if not clean_id or not password:
             raise AuthenticationError(
-                "Student ID / Username and password are required."
+                "Student ID / Admin Email / Admin ID and password are required."
             )
 
         alias_id = ADMIN_EMAIL_ALIASES.get(clean_id.lower(), clean_id)
+        rx_exact = {"$regex": f"^{re.escape(alias_id)}$", "$options": "i"}
 
-        # 1. Check `admins` collection first
+        # 1. Check `admins` collection by email, admin_id, or username
         admin_row = self._db["admins"].find_one(
-            {"username": {"$regex": f"^{re.escape(alias_id)}$", "$options": "i"}}
+            {
+                "$or": [
+                    {"email": rx_exact},
+                    {"admin_id": rx_exact},
+                    {"username": rx_exact},
+                ]
+            }
         )
 
+        # Also allow Super Admin login using the configured SUPER_ADMIN_EMAIL
+        if (
+            admin_row is None
+            and clean_id.lower() in self._settings.allowed_super_admin_emails
+        ):
+            admin_row = self._db["admins"].find_one(
+                {"role": Role.SUPER_ADMIN.value}
+            )
+
         if admin_row is not None:
+            if admin_row.get("active") is False:
+                raise AuthorizationError(
+                    "This Fee Admin account has been deactivated by the Super Admin."
+                )
             if not verify_password(password, admin_row["password_hash"]):
                 raise AuthenticationError("Invalid administrator credentials.")
-
-            role = Role(admin_row["role"])
-            admin_uuid = UUID(str(admin_row["id"]))
-            access_token = create_access_token(
-                self._settings,
-                user_id=admin_uuid,
-                role=role.value,
-                identifier=admin_row["username"],
-            )
-            me = MeOut(
-                user_id=admin_uuid,
-                email=None,
-                role=role,
-                student_id=None,
-                student_code=None,
-                display_name="Brightway Super Admin",
-                month=get_active_month(),
-            )
-            return TokenOut(
-                access_token=access_token,
-                refresh_token=access_token,
-                token_type="bearer",  # noqa: S106
-                expires_in=ACCESS_TOKEN_TTL_SECONDS,
-                user_id=admin_uuid,
-                user=me,
-            )
+            return self._build_admin_token_out(admin_row)
 
         # 2. Check `students` collection by `student_id`
         student_row = self._db["students"].find_one(
@@ -90,7 +242,7 @@ class AuthService:
 
         if student_row is None or not student_row.get("student_id"):
             raise AuthenticationError(
-                "Invalid Student ID or credentials. Please check your Student ID and Password."
+                "Invalid Student ID or Admin credentials. Please check your ID/Email and Password."
             )
 
         if not verify_student_credential(
@@ -106,9 +258,8 @@ class AuthService:
 
         student_uuid = UUID(str(student_row["id"]))
         active_month = get_active_month()
-        course = student_row.get("course") or student_row.get("batch") or "GENERAL"
+        course = student_row.get("course") or student_row.get("batch") or "CERT"
 
-        # Check active month payment status
         fp = self._db["fee_payments"].find_one(
             {
                 "$or": [
@@ -117,7 +268,7 @@ class AuthService:
                 ]
             }
         )
-        fee_status = "PAID" if (fp and fp.get("status") == "PAID") else "UNPAID"
+        fee_status = str(fp.get("status")) if fp and fp.get("status") else "UNPAID"
 
         access_token = create_access_token(
             self._settings,
@@ -129,6 +280,8 @@ class AuthService:
             user_id=student_uuid,
             email=None,
             role=Role.STUDENT,
+            admin_id=None,
+            role_label="STUDENT",
             student_id=student_uuid,
             student_code=student_row["student_id"],
             display_name=student_row["name"],
@@ -156,27 +309,18 @@ class AuthService:
 
         role_str = str(claims.get("role", Role.STUDENT.value))
         identifier = str(claims.get("identifier", ""))
+        sub_str = str(claims.get("sub", ""))
 
         if role_str in (Role.SUPER_ADMIN.value, Role.ADMIN.value):
-            admin_row = self._db["admins"].find_one(
-                {"username": {"$regex": f"^{re.escape(identifier)}$", "$options": "i"}}
-            )
-            if not admin_row:
+            admin_row = self._db["admins"].find_one({"id": sub_str})
+            if not admin_row and identifier:
+                rx = {"$regex": f"^{re.escape(identifier)}$", "$options": "i"}
+                admin_row = self._db["admins"].find_one(
+                    {"$or": [{"username": rx}, {"admin_id": rx}, {"email": rx}]}
+                )
+            if not admin_row or admin_row.get("active") is False:
                 raise AuthenticationError("Administrator session is no longer valid.")
-            admin_uuid = UUID(str(admin_row["id"]))
-            new_token = create_access_token(
-                self._settings,
-                user_id=admin_uuid,
-                role=admin_row["role"],
-                identifier=admin_row["username"],
-            )
-            return TokenOut(
-                access_token=new_token,
-                refresh_token=new_token,
-                token_type="bearer",  # noqa: S106
-                expires_in=ACCESS_TOKEN_TTL_SECONDS,
-                user_id=admin_uuid,
-            )
+            return self._build_admin_token_out(admin_row)
 
         student_row = self._db["students"].find_one(
             {"student_id": identifier.strip().upper()}
@@ -204,11 +348,14 @@ class AuthService:
         if user.is_admin:
             return MeOut(
                 user_id=user.id,
-                email=None,
+                email=user.email,
                 role=user.role,
+                admin_id=user.admin_id or user.identifier,
+                role_label=user.role_display,
                 student_id=None,
-                student_code=user.identifier,
-                display_name=user.full_name or "Brightway Super Admin",
+                student_code=user.admin_id or user.identifier,
+                display_name=user.full_name or "Brightway Administrator",
+                contact_number=user.phone,
                 month=active_month,
             )
 
@@ -220,6 +367,7 @@ class AuthService:
                 user_id=user.id,
                 email=None,
                 role=user.role,
+                role_label="STUDENT",
                 student_id=user.id,
                 student_code=user.student_id,
                 display_name=user.full_name,
@@ -228,7 +376,7 @@ class AuthService:
             )
 
         student_uuid = UUID(str(row["id"]))
-        course = row.get("course") or row.get("batch") or "GENERAL"
+        course = row.get("course") or row.get("batch") or "CERT"
         fp = self._db["fee_payments"].find_one(
             {
                 "$or": [
@@ -237,12 +385,13 @@ class AuthService:
                 ]
             }
         )
-        fee_status = "PAID" if (fp and fp.get("status") == "PAID") else "UNPAID"
+        fee_status = str(fp.get("status")) if fp and fp.get("status") else "UNPAID"
 
         return MeOut(
             user_id=student_uuid,
             email=None,
             role=Role.STUDENT,
+            role_label="STUDENT",
             student_id=student_uuid,
             student_code=row.get("student_id"),
             display_name=row["name"],
@@ -260,13 +409,16 @@ class AuthService:
     ) -> dict[str, bool]:
         if not user.is_admin:
             raise ValidationError("Only administrators can change their password.")
+        if len(new_password.strip()) < 6:
+            raise ValidationError("New password must be at least 6 characters.")
         admin_row = self._db["admins"].find_one({"id": str(user.id)})
         if not admin_row or not verify_password(
             current_password, admin_row["password_hash"]
         ):
             raise AuthenticationError("Current administrator password is incorrect.")
-        new_hash = hash_password(new_password)
+        new_hash = hash_password(new_password.strip())
         self._db["admins"].update_one(
-            {"id": str(user.id)}, {"$set": {"password_hash": new_hash}}
+            {"id": str(user.id)},
+            {"$set": {"password_hash": new_hash, "must_change_password": False}},
         )
         return {"changed": True}

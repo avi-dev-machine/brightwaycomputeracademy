@@ -1,8 +1,12 @@
+from typing import Any
+
 from fastapi import APIRouter, Request
 
+from app.config import get_settings
 from app.dependencies import ContainerDep, CurrentUserDep, auth_service
 from app.schemas.auth import (
     ChangePasswordRequest,
+    GoogleLoginRequest,
     LoginRequest,
     MeOut,
     RefreshRequest,
@@ -23,6 +27,26 @@ def login(
     container.login_limiter.hit(f"ip:{client_ip(request)}")
     container.login_limiter.hit(f"login:{login_id.lower()}")
     return ok(auth_service(container).login(login_id, secret))
+
+
+@router.post("/google", response_model=ApiResponse[TokenOut])
+def google_login(
+    payload: GoogleLoginRequest, request: Request, container: ContainerDep
+) -> ApiResponse[TokenOut]:
+    """Authenticate Super Admin via Google OAuth and enforce SUPER_ADMIN_EMAIL allowlist."""
+    container.login_limiter.hit(f"ip:{client_ip(request)}")
+    return ok(auth_service(container).google_login(payload))
+
+
+@router.get("/google/config", response_model=ApiResponse[dict[str, Any]])
+def google_config() -> ApiResponse[dict[str, Any]]:
+    settings = get_settings()
+    return ok(
+        {
+            "google_client_id": settings.google_client_id,
+            "super_admin_oauth_enabled": True,
+        }
+    )
 
 
 @router.post("/refresh", response_model=ApiResponse[TokenOut])

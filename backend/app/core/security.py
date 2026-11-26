@@ -1,4 +1,4 @@
-"""JWT verification and CurrentUser dependency for the strict 3-collection MongoDB Atlas schema (`students`, `admins`, `fee_payments`)."""
+"""JWT verification and CurrentUser dependency for Brightway Computer Education."""
 
 import re
 from dataclasses import dataclass
@@ -28,12 +28,21 @@ class CurrentUser:
     phone: str | None = None
     full_name: str | None = None
     identifier: str | None = None
+    admin_id: str | None = None
     student_id: str | None = None
     must_change_password: bool = False
 
     @property
     def is_admin(self) -> bool:
         return self.role in (Role.SUPER_ADMIN, Role.ADMIN)
+
+    @property
+    def role_display(self) -> str:
+        if self.role == Role.SUPER_ADMIN:
+            return "SUPER ADMIN"
+        if self.role == Role.ADMIN:
+            return "FEE ADMIN"
+        return "STUDENT"
 
 
 def _extract_token(
@@ -116,19 +125,39 @@ def get_current_user(
         row = conn["admins"].find_one({"id": sub_str})
         if not row and identifier:
             row = conn["admins"].find_one(
-                {"username": {"$regex": f"^{re.escape(identifier)}$", "$options": "i"}}
+                {
+                    "$or": [
+                        {"username": {"$regex": f"^{re.escape(identifier)}$", "$options": "i"}},
+                        {"admin_id": {"$regex": f"^{re.escape(identifier)}$", "$options": "i"}},
+                        {"email": {"$regex": f"^{re.escape(identifier)}$", "$options": "i"}},
+                    ]
+                }
             )
         if not row:
             raise AuthorizationError("Administrator account not found or revoked.")
+        if row.get("active") is False:
+            raise AuthorizationError("Administrator account has been deactivated.")
+
+        role_enum = Role(row["role"])
+        adm_id = (
+            row.get("admin_id")
+            or ("SUPERADMIN" if role_enum == Role.SUPER_ADMIN else row.get("username") or "ADM001")
+        )
+        disp_name = (
+            row.get("full_name")
+            or row.get("display_name")
+            or ("Avijnan Purkait" if role_enum == Role.SUPER_ADMIN else row.get("username") or "Fee Admin")
+        )
         return CurrentUser(
             id=UUID(str(row["id"])),
-            role=Role(row["role"]),
-            email=None,
-            phone=None,
-            full_name="Brightway Super Admin",
-            identifier=row["username"],
+            role=role_enum,
+            email=row.get("email"),
+            phone=row.get("contact_number"),
+            full_name=disp_name,
+            identifier=adm_id,
+            admin_id=adm_id,
             student_id=None,
-            must_change_password=False,
+            must_change_password=bool(row.get("must_change_password", False)),
         )
 
     # Resolve Student from `students` collection
@@ -145,6 +174,7 @@ def get_current_user(
             phone=row["contact_number"],
             full_name=row["name"],
             identifier=row["student_id"],
+            admin_id=None,
             student_id=row["student_id"],
             must_change_password=False,
         )
@@ -152,11 +182,23 @@ def get_current_user(
     # Fallback lookup across admins then students
     admin_row = conn["admins"].find_one({"id": sub_str})
     if admin_row:
+        if admin_row.get("active") is False:
+            raise AuthorizationError("Administrator account has been deactivated.")
+        role_enum = Role(admin_row["role"])
+        adm_id = admin_row.get("admin_id") or admin_row.get("username") or "ADM001"
+        disp_name = (
+            admin_row.get("full_name")
+            or admin_row.get("display_name")
+            or "Brightway Administrator"
+        )
         return CurrentUser(
             id=UUID(str(admin_row["id"])),
-            role=Role(admin_row["role"]),
-            full_name="Brightway Super Admin",
-            identifier=admin_row["username"],
+            role=role_enum,
+            email=admin_row.get("email"),
+            phone=admin_row.get("contact_number"),
+            full_name=disp_name,
+            identifier=adm_id,
+            admin_id=adm_id,
         )
 
     student_row = conn["students"].find_one({"id": sub_str})

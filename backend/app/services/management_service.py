@@ -1,22 +1,25 @@
-"""Comprehensive Institute Management Service for Brightway Computer Education:
-1. Three-Level Admin Account Management (Super Admin vs. Restricted Admin)
-2. Password-Protected Cash Flow Management (Super Admin Only - Income, Expenses, Daily/Monthly/Yearly Balance)
-3. Online Admission Form Submission & Super Admin Approval Workflow
-4. Year-Wise Student Photo Album Management
-5. System ON/OFF Controls, Activity Audit Logs, Payment Correction History & Database Backups
+"""Institute Management Service for Brightway Computer Education:
+1. Fee Admin Management (Super Admin vs. Fee Admin — create with full_name, admin_id, email, initial password, contact_number; password reset; activate/deactivate; permanent removal preserving historical invoices)
+2. Monthly Absence Tracker (`ABSENT FOR MONTH`, `PENDING CONFIRMATION`, consecutive absence detection, fee exemption, teacher notifications & delivery logs)
+3. Cash Flow Management (Super Admin only — Daily, Monthly, Yearly Income vs. Expenses)
+4. Online Admission Form Submission & Super Admin Approval (supports both CERT RGVCSM & NON-CERT Brightway forms)
+5. Year-Wise Student Photo Album Management
+6. System ON/OFF Controls, Activity Audit Logs & Full Database Backup
 """
 
 import re
+import urllib.parse
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
+import httpx
 from pymongo import ASCENDING, ReturnDocument
 
+from app.config import get_settings
 from app.core.constants import Role, format_month_label, get_active_month
 from app.core.errors import (
-    AuthorizationError,
     ConflictError,
     NotFoundError,
     ValidationError,
@@ -24,12 +27,9 @@ from app.core.errors import (
 from app.core.passwords import (
     generate_student_passcode,
     hash_password,
-    verify_password,
 )
-from app.core.permissions import assert_super_admin
+from app.core.permissions import assert_admin, assert_super_admin
 from app.core.security import CurrentUser
-
-DEFAULT_CASHFLOW_PASSWORD = "Brightway@Cash2026!"
 
 DEFAULT_SYSTEM_SETTINGS: dict[str, Any] = {
     "key": "global",
@@ -38,19 +38,26 @@ DEFAULT_SYSTEM_SETTINGS: dict[str, Any] = {
     "student_id_download_enabled": True,
     "photo_albums_visible_to_students": True,
     "fee_reminders_enabled": True,
-    "maintenance_mode_enabled": False,
     "institute_name": "BRIGHTWAY COMPUTER EDUCATION",
-    "institute_affiliation": "Affiliated to RGYCSM (Rajiv Gandhi Youth Computer Saksharta Mission)",
-    "institute_address": "Brightway Computer Education Campus, West Bengal (Google Maps Verified)",
-    "institute_map_url": "https://share.google/ckM9UxaHIv8pXOjjd",
-    "institute_courses_url": "https://www.rgycsm.org/courses",
-    "active_session": "2027-2028",
+    "institute_address": "18, Rajdanga Gold Park, Kolkata - 700 107 | Centre Code: WB-631 (Kasba - Nabapally)",
+    "institute_phone": "+91 8013554924",
+    "rgycsm_affiliation": "Affiliated to RGVCSM / RGYCSM (rgycsm.org) • An ISO 9001:2015 Certified Organization",
 }
 
 
+def _prev_month_key(ym: str) -> str:
+    parts = (ym or "2026-06").split("-")
+    if len(parts) != 2:
+        return ym
+    y, m = int(parts[0]), int(parts[1])
+    if m == 1:
+        return f"{y - 1}-12"
+    return f"{y}-{m - 1:02d}"
+
+
 class ManagementService:
-    def __init__(self, db: Any) -> None:
-        self._db = db
+    def __init__(self, conn: Any) -> None:
+        self._db = conn
 
     # -------------------------------------------------------------------------
     # Activity Audit Log
@@ -60,18 +67,27 @@ class ManagementService:
         actor: CurrentUser | None,
         action: str,
         target: str,
-        details: dict[str, Any] | None = None,
+        details: dict[str, Any] | str | None = None,
     ) -> None:
+        detail_str = (
+            details
+            if isinstance(details, str)
+            else (
+                ", ".join(f"{k}={v}" for k, v in (details or {}).items())
+                if isinstance(details, dict)
+                else ""
+            )
+        )
         doc = {
             "id": str(uuid4()),
-            "actor_id": str(actor.id) if actor else "PUBLIC",
-            "actor_name": (actor.identifier or actor.full_name or "System")
-            if actor
-            else "Public Applicant",
+            "actor": (actor.full_name or actor.identifier) if actor else "PUBLIC",
+            "actor_admin_id": (actor.admin_id or actor.identifier) if actor else "PUBLIC",
             "actor_role": actor.role.value if actor else "PUBLIC",
+            "role": actor.role.value if actor else "PUBLIC",
             "action": action,
             "target": target,
-            "details": details or {},
+            "details": detail_str,
+            "raw_details": details if isinstance(details, dict) else {"note": detail_str},
             "created_at": datetime.now(tz=UTC).isoformat(),
         }
         self._db["activity_logs"].insert_one(doc)
@@ -93,7 +109,6 @@ class ManagementService:
         if not doc:
             doc = {
                 **DEFAULT_SYSTEM_SETTINGS,
-                "cashflow_password_hash": hash_password(DEFAULT_CASHFLOW_PASSWORD),
                 "updated_at": datetime.now(tz=UTC).isoformat(),
             }
             self._db["system_settings"].insert_one(doc)
@@ -106,39 +121,27 @@ class ManagementService:
         self, actor: CurrentUser, payload: dict[str, Any]
     ) -> dict[str, Any]:
         assert_super_admin(actor)
-        current = self._db["system_settings"].find_one({"key": "global"}) or {
-            **DEFAULT_SYSTEM_SETTINGS
-        }
-        updates: dict[str, Any] = {}
-        bool_keys = [
+        current = self._db["system_settings"].find_one({"key": "global"}) or {}
+        allowed_bools = (
             "online_admissions_enabled",
             "online_fee_payment_enabled",
             "student_id_download_enabled",
             "photo_albums_visible_to_students",
             "fee_reminders_enabled",
-            "maintenance_mode_enabled",
-        ]
-        for k in bool_keys:
+        )
+        allowed_strs = (
+            "institute_name",
+            "institute_address",
+            "institute_phone",
+            "rgycsm_affiliation",
+        )
+        updates: dict[str, Any] = {}
+        for k in allowed_bools:
             if k in payload and payload[k] is not None:
                 updates[k] = bool(payload[k])
-
-        str_keys = [
-            "institute_name",
-            "institute_affiliation",
-            "institute_address",
-            "active_session",
-        ]
-        for k in str_keys:
+        for k in allowed_strs:
             if k in payload and payload[k] is not None:
                 updates[k] = str(payload[k]).strip()
-
-        if payload.get("new_cashflow_password"):
-            new_cf_pwd = str(payload["new_cashflow_password"]).strip()
-            if len(new_cf_pwd) < 4:
-                raise ValidationError(
-                    "Cash Flow password must be at least 4 characters."
-                )
-            updates["cashflow_password_hash"] = hash_password(new_cf_pwd)
 
         updates["updated_at"] = datetime.now(tz=UTC).isoformat()
         self._db["system_settings"].update_one(
@@ -150,96 +153,650 @@ class ManagementService:
         return self.get_system_settings()
 
     # -------------------------------------------------------------------------
-    # Admin Account Management (Super Admin vs. Restricted Fees Admin)
+    # Section 3: Fee Admin Account Management (Super Admin Only)
     # -------------------------------------------------------------------------
+    def _format_admin_doc(self, r: dict[str, Any]) -> dict[str, Any]:
+        role_val = r.get("role", "ADMIN")
+        is_super = role_val == "SUPER_ADMIN"
+        adm_id = (
+            r.get("admin_id")
+            or ("SUPERADMIN" if is_super else r.get("username") or "ADM001")
+        )
+        full_name = (
+            r.get("full_name")
+            or r.get("display_name")
+            or ("Avijnan Purkait" if is_super else r.get("username") or "Fee Admin")
+        )
+        return {
+            "id": str(r["id"]),
+            "admin_id": adm_id,
+            "username": r.get("username") or adm_id,
+            "full_name": full_name,
+            "display_name": full_name,
+            "email": r.get("email")
+            or ("rgvcsm.kolkata@gmail.com" if is_super else f"{adm_id.lower()}@brightway.edu.in"),
+            "contact_number": r.get("contact_number") or "",
+            "role": role_val,
+            "role_label": "SUPER ADMIN" if is_super else "FEE ADMIN",
+            "active": r.get("active") is not False,
+            "created_at": (
+                r["created_at"].isoformat()
+                if isinstance(r.get("created_at"), datetime)
+                else str(r.get("created_at") or "")
+            ),
+        }
+
     def list_admins(self, actor: CurrentUser) -> list[dict[str, Any]]:
         assert_super_admin(actor)
         rows = list(
             self._db["admins"]
             .find({}, {"_id": 0, "password_hash": 0})
-            .sort([("username", ASCENDING)])
+            .sort([("created_at", ASCENDING)])
         )
-        return [
-            {
-                "id": str(r["id"]),
-                "username": r["username"],
-                "role": r.get("role", "ADMIN"),
-                "display_name": r.get("display_name")
-                or (
-                    "Super Administrator"
-                    if r.get("role") == "SUPER_ADMIN"
-                    else "Fees Management Admin"
-                ),
-                "created_at": (
-                    r["created_at"].isoformat()
-                    if isinstance(r.get("created_at"), datetime)
-                    else str(r.get("created_at") or "")
-                ),
-            }
-            for r in rows
-        ]
+        return [self._format_admin_doc(r) for r in rows]
 
     def create_admin(
         self, actor: CurrentUser, payload: dict[str, Any]
     ) -> dict[str, Any]:
         assert_super_admin(actor)
-        username = str(payload.get("username") or "").strip().upper()
-        password = str(payload.get("password") or "").strip()
-        role_str = str(payload.get("role") or "ADMIN").strip().upper()
-        display_name = str(
-            payload.get("display_name")
-            or (
-                "Super Administrator"
-                if role_str == "SUPER_ADMIN"
-                else "Fees Management Admin"
-            )
+        full_name = str(
+            payload.get("full_name")
+            or payload.get("display_name")
+            or payload.get("username")
+            or ""
         ).strip()
+        admin_id = str(
+            payload.get("admin_id") or payload.get("username") or ""
+        ).strip().upper()
+        email = str(payload.get("email") or "").strip().lower()
+        password = str(payload.get("password") or "").strip()
+        contact_number = str(payload.get("contact_number") or "").strip()
+        role_str = str(payload.get("role") or "ADMIN").strip().upper()
+        if role_str == "FEE_ADMIN" or role_str == "FEE ADMIN":
+            role_str = Role.ADMIN.value
 
-        if not username or len(username) < 3:
-            raise ValidationError("Admin username must be at least 3 characters.")
+        if not admin_id or len(admin_id) < 3:
+            raise ValidationError("Unique Admin ID must be at least 3 characters (e.g. ADM001).")
+        if not full_name:
+            full_name = admin_id
+        if not email:
+            email = f"{admin_id.lower()}@brightway.edu.in"
         if not password or len(password) < 6:
-            raise ValidationError("Admin password must be at least 6 characters.")
+            raise ValidationError("Initial password must be at least 6 characters.")
         if role_str not in (Role.SUPER_ADMIN.value, Role.ADMIN.value):
-            raise ValidationError("Role must be SUPER_ADMIN or ADMIN.")
+            raise ValidationError("Role must be SUPER_ADMIN or ADMIN (Fee Admin).")
 
+        rx_id = {"$regex": f"^{re.escape(admin_id)}$", "$options": "i"}
+        rx_email = {"$regex": f"^{re.escape(email)}$", "$options": "i"}
         existing = self._db["admins"].find_one(
-            {"username": {"$regex": f"^{re.escape(username)}$", "$options": "i"}}
+            {
+                "$or": [
+                    {"admin_id": rx_id},
+                    {"username": rx_id},
+                    {"email": rx_email},
+                ]
+            }
         )
         if existing:
-            raise ConflictError(f"Admin username '{username}' already exists.")
+            raise ConflictError(
+                f"An administrator with Admin ID '{admin_id}' or email '{email}' already exists."
+            )
 
         new_doc = {
             "id": str(uuid4()),
-            "username": username,
+            "admin_id": admin_id,
+            "username": admin_id,
+            "full_name": full_name,
+            "display_name": full_name,
+            "email": email,
+            "contact_number": contact_number,
             "password_hash": hash_password(password),
             "role": role_str,
-            "display_name": display_name,
+            "active": True,
             "created_at": datetime.now(tz=UTC),
         }
         self._db["admins"].insert_one(new_doc)
         self.log_activity(
-            actor, "CREATE_ADMIN", username, {"role": role_str, "display_name": display_name}
+            actor,
+            "CREATE_FEE_ADMIN",
+            f"{full_name} ({admin_id})",
+            {"email": email, "role": role_str},
         )
-        return {
-            "id": new_doc["id"],
-            "username": new_doc["username"],
-            "role": new_doc["role"],
-            "display_name": new_doc["display_name"],
-            "created_at": new_doc["created_at"].isoformat(),
-        }
+        return self._format_admin_doc(new_doc)
 
-    def delete_admin(self, actor: CurrentUser, admin_id: str) -> dict[str, Any]:
-        assert_super_admin(actor)
-        target = self._db["admins"].find_one({"id": admin_id})
+    def _find_target_admin(self, admin_identifier: str) -> dict[str, Any]:
+        clean = admin_identifier.strip()
+        rx = {"$regex": f"^{re.escape(clean)}$", "$options": "i"}
+        target = self._db["admins"].find_one(
+            {
+                "$or": [
+                    {"id": clean},
+                    {"admin_id": rx},
+                    {"username": rx},
+                    {"email": rx},
+                ]
+            }
+        )
         if not target:
-            raise NotFoundError("admin", admin_id)
-        if target["username"].upper() == "BWADMIN" or str(target["id"]) == str(actor.id):
+            raise NotFoundError("admin", admin_identifier)
+        return target
+
+    def reset_admin_password(
+        self, actor: CurrentUser, admin_identifier: str, new_password: str
+    ) -> dict[str, Any]:
+        assert_super_admin(actor)
+        if not new_password or len(new_password.strip()) < 6:
+            raise ValidationError("New password must be at least 6 characters.")
+        target = self._find_target_admin(admin_identifier)
+        self._db["admins"].update_one(
+            {"id": str(target["id"])},
+            {"$set": {"password_hash": hash_password(new_password.strip())}},
+        )
+        self.log_activity(
+            actor,
+            "RESET_FEE_ADMIN_PASSWORD",
+            target.get("admin_id") or target.get("username", admin_identifier),
+        )
+        return {"reset": True, "admin_id": target.get("admin_id") or target.get("username")}
+
+    def set_admin_active_status(
+        self, actor: CurrentUser, admin_identifier: str, active: bool
+    ) -> dict[str, Any]:
+        assert_super_admin(actor)
+        target = self._find_target_admin(admin_identifier)
+        if (
+            target.get("username", "").upper() == "BWADMIN"
+            or target.get("role") == Role.SUPER_ADMIN.value
+            and not active
+        ):
+            raise ValidationError("Primary Super Admin account cannot be deactivated.")
+        updated = self._db["admins"].find_one_and_update(
+            {"id": str(target["id"])},
+            {"$set": {"active": bool(active)}},
+            return_document=ReturnDocument.AFTER,
+        )
+        self.log_activity(
+            actor,
+            "SET_ADMIN_STATUS",
+            target.get("admin_id") or target.get("username", admin_identifier),
+            {"active": bool(active)},
+        )
+        return self._format_admin_doc(updated)
+
+    def delete_admin(self, actor: CurrentUser, admin_identifier: str) -> dict[str, Any]:
+        """Permanently remove a Fee Admin's login account from `admins` while keeping all
+        historical invoices, payments, absence records, and audit logs 100% intact.
+        """
+        assert_super_admin(actor)
+        target = self._find_target_admin(admin_identifier)
+        if (
+            target.get("username", "").upper() == "BWADMIN"
+            or str(target["id"]) == str(actor.id)
+        ):
             raise ValidationError(
                 "Primary Super Admin account (BWADMIN) or your own active account cannot be deleted."
             )
-        self._db["admins"].delete_one({"id": admin_id})
-        self.log_activity(actor, "DELETE_ADMIN", target["username"])
-        return {"deleted": True, "id": admin_id, "username": target["username"]}
+        self._db["admins"].delete_one({"id": str(target["id"])})
+        adm_code = target.get("admin_id") or target.get("username")
+        self.log_activity(
+            actor,
+            "REMOVE_FEE_ADMIN",
+            f"{target.get('full_name') or adm_code} ({adm_code})",
+            {"historical_invoices_preserved": True},
+        )
+        return {
+            "deleted": True,
+            "id": str(target["id"]),
+            "admin_id": adm_code,
+            "username": target.get("username"),
+            "historical_records_intact": True,
+        }
+
+    # -------------------------------------------------------------------------
+    # Section 4: Monthly Absence Tracker & Teacher Notifications
+    # -------------------------------------------------------------------------
+    def _send_teacher_absence_notification(
+        self,
+        *,
+        actor: CurrentUser,
+        student_name: str,
+        student_id: str,
+        month_year: str,
+        month_label: str,
+        teacher_name: str,
+        teacher_contact: str,
+    ) -> dict[str, Any]:
+        admin_name = actor.full_name or "Avijnan Purkait"
+        admin_code = actor.admin_id or actor.identifier or "SUPERADMIN"
+        message = (
+            f"BRIGHTWAY COMPUTER EDUCATION — Monthly Absence Confirmation:\n\n"
+            f"Dear {teacher_name},\n"
+            f"This is to confirm that your reported monthly absence has been officially recorded:\n\n"
+            f"• Student Name: {student_name}\n"
+            f"• Student ID: {student_id or 'Unassigned'}\n"
+            f"• Absence Month: {month_label} ({month_year})\n"
+            f"• Status Confirmed: ABSENT FOR MONTH (Fee Exempted)\n"
+            f"• Recorded By: {admin_name} (Admin ID: {admin_code})\n"
+        )
+        digits = "".join(ch for ch in (teacher_contact or "") if ch.isdigit())
+        phone_e164 = f"91{digits[-10:]}" if len(digits) >= 10 else ""
+        wa_url = (
+            f"https://wa.me/{phone_e164}?text={urllib.parse.quote(message)}"
+            if phone_e164 and digits[-10:] != "0000000000"
+            else None
+        )
+
+        settings = get_settings()
+        wa_token = settings.whatsapp_access_token.get_secret_value().strip()
+        wa_phone_id = (settings.whatsapp_phone_number_id or "").strip()
+        delivery_status = "LOGGED_AND_READY"
+        provider_id: str | None = None
+
+        if (
+            phone_e164
+            and settings.whatsapp_provider == "meta"
+            and wa_token
+            and wa_phone_id
+        ):
+            try:
+                msg_url = f"https://graph.facebook.com/{settings.whatsapp_api_version}/{wa_phone_id}/messages"
+                resp = httpx.post(
+                    msg_url,
+                    headers={"Authorization": f"Bearer {wa_token}"},
+                    json={
+                        "messaging_product": "whatsapp",
+                        "to": phone_e164,
+                        "type": "text",
+                        "text": {"body": message},
+                    },
+                    timeout=6.0,
+                )
+                if resp.status_code in (200, 201):
+                    delivery_status = "SENT"
+                    msgs = resp.json().get("messages") or []
+                    provider_id = msgs[0].get("id") if msgs else None
+            except Exception:
+                delivery_status = "MANUAL_FALLBACK_READY"
+        elif wa_url:
+            delivery_status = "MANUAL_FALLBACK_READY"
+
+        notif_doc = {
+            "id": str(uuid4()),
+            "type": "TEACHER_MONTHLY_ABSENCE_CONFIRMATION",
+            "teacher_name": teacher_name,
+            "teacher_contact": teacher_contact,
+            "student_name": student_name,
+            "student_id": student_id,
+            "month_year": month_year,
+            "month_label": month_label,
+            "confirmed_status": "ABSENT FOR MONTH",
+            "admin_name": admin_name,
+            "admin_id": admin_code,
+            "admin_role": actor.role_display,
+            "delivery_status": delivery_status,
+            "provider_message_id": provider_id,
+            "whatsapp_url": wa_url,
+            "message": message,
+            "created_at": datetime.now(tz=UTC).isoformat(),
+        }
+        self._db["notification_logs"].insert_one(notif_doc)
+        notif_doc.pop("_id", None)
+        return notif_doc
+
+    def record_monthly_absence(
+        self, actor: CurrentUser, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Record a student's full-month absence (`ABSENT FOR MONTH` or `PENDING CONFIRMATION`).
+        Enforces Section 4 rules:
+        1. Month is marked ABSENT FOR MONTH (or PENDING CONFIRMATION).
+        2. Month fee does not appear as UNPAID.
+        3. Student is not treated as having paid (amount_paid = 0).
+        4. No PAID invoice is generated.
+        5. Separate absence record is maintained in `monthly_absences`.
+        6. Teacher receives confirmation notification with Student Name, ID, Month, Status, Admin Name & Admin ID.
+        7. Never automatically carries over to the next month.
+        8. Never simultaneously PAID and ABSENT FOR MONTH.
+        """
+        assert_admin(actor)
+        student_identifier = str(
+            payload.get("student_id") or payload.get("student_key") or ""
+        ).strip()
+        if not student_identifier:
+            raise ValidationError("Student ID or student selection is required.")
+
+        student = self._db["students"].find_one({"id": student_identifier})
+        if not student:
+            rx = {"$regex": f"^{re.escape(student_identifier)}$", "$options": "i"}
+            student = self._db["students"].find_one(
+                {"$or": [{"student_id": rx}, {"name": rx}]}
+            )
+        if not student:
+            raise NotFoundError("student", student_identifier)
+
+        student_uuid_str = str(student["id"])
+        student_code = student.get("student_id") or ""
+        student_name = student["name"]
+        course = student.get("course") or student.get("batch") or "CERT"
+        month_year = get_active_month(payload.get("month_year") or payload.get("month"))
+        month_label = format_month_label(month_year)
+
+        status_val = str(payload.get("status") or "ABSENT FOR MONTH").strip().upper()
+        if status_val not in ("ABSENT FOR MONTH", "PENDING CONFIRMATION"):
+            status_val = "ABSENT FOR MONTH"
+
+        teacher_name = str(
+            payload.get("reported_by_teacher")
+            or payload.get("teacher_name")
+            or "Course Faculty"
+        ).strip()
+        teacher_contact = str(payload.get("teacher_contact") or "").strip()
+        reason = str(
+            payload.get("reason") or "Not attending classes for the entire month"
+        ).strip()
+        remarks = str(payload.get("remarks") or "").strip()
+
+        # Check existing payment for that month: cannot simultaneously be PAID and ABSENT FOR MONTH
+        existing_fp = self._db["fee_payments"].find_one(
+            {
+                "$or": [
+                    {"student_key": student_uuid_str, "month_year": month_year},
+                    *(
+                        [{"student_id": student_code, "month_year": month_year}]
+                        if student_code
+                        else []
+                    ),
+                ]
+            }
+        )
+        if existing_fp and existing_fp.get("status") == "PAID":
+            raise ConflictError(
+                f"Cannot mark {student_name} as {status_val} for {month_label} because this month is already marked PAID."
+            )
+
+        admin_name = actor.full_name or "Avijnan Purkait"
+        admin_code = actor.admin_id or actor.identifier or "SUPERADMIN"
+        admin_role = actor.role_display
+        now_iso = datetime.now(tz=UTC).isoformat()
+        exempt_amt = float(student.get("monthly_fee", 600))
+
+        notif_info: dict[str, Any] | None = None
+        if status_val == "ABSENT FOR MONTH":
+            notif_info = self._send_teacher_absence_notification(
+                actor=actor,
+                student_name=student_name,
+                student_id=student_code,
+                month_year=month_year,
+                month_label=month_label,
+                teacher_name=teacher_name,
+                teacher_contact=teacher_contact,
+            )
+
+        abs_doc = self._db["monthly_absences"].find_one_and_update(
+            {"student_key": student_uuid_str, "month_year": month_year},
+            {
+                "$set": {
+                    "student_key": student_uuid_str,
+                    "student_id": student_code,
+                    "student_name": student_name,
+                    "course": course,
+                    "month_year": month_year,
+                    "month_label": month_label,
+                    "status": status_val,
+                    "reported_by_teacher": teacher_name,
+                    "teacher_contact": teacher_contact,
+                    "reason": reason,
+                    "remarks": remarks,
+                    "exempted_fee_amount": exempt_amt,
+                    "recorded_by_name": admin_name,
+                    "recorded_by_admin_id": admin_code,
+                    "recorded_by_role": admin_role,
+                    "teacher_notification": notif_info,
+                    "updated_at": now_iso,
+                },
+                "$setOnInsert": {
+                    "id": str(uuid4()),
+                    "created_at": now_iso,
+                },
+            },
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
+        )
+        abs_doc.pop("_id", None)
+
+        # Also update `fee_payments` for this specific month ONLY (never carrying over to next month!)
+        # with amount=0, invoice_number=None, status=status_val
+        self._db["fee_payments"].find_one_and_update(
+            {"student_key": student_uuid_str, "month_year": month_year},
+            {
+                "$set": {
+                    "student_key": student_uuid_str,
+                    "student_id": student_code,
+                    "student_name": student_name,
+                    "course": course,
+                    "fee_amount": exempt_amt,
+                    "amount": 0.0,
+                    "status": status_val,
+                    "is_fee_exempt": status_val == "ABSENT FOR MONTH",
+                    "invoice_number": None,
+                    "payment_mode": "EXEMPT",
+                    "received_by": admin_name,
+                    "generated_by_name": admin_name,
+                    "generated_by_admin_id": admin_code,
+                    "generated_by_role": admin_role,
+                    "reported_by_teacher": teacher_name,
+                    "remarks": f"{status_val} — Reported by {teacher_name}: {reason}",
+                    "payment_date": None,
+                },
+                "$setOnInsert": {
+                    "id": str(uuid4()),
+                    "month_year": month_year,
+                    "razorpay_order_id": None,
+                    "razorpay_payment_id": None,
+                },
+            },
+            upsert=True,
+        )
+
+        self.log_activity(
+            actor,
+            "RECORD_MONTHLY_ABSENCE",
+            f"{student_name} ({student_code or 'No ID'}) - {month_label}",
+            {
+                "status": status_val,
+                "teacher": teacher_name,
+                "reason": reason,
+            },
+        )
+        return abs_doc
+
+    def update_monthly_absence(
+        self, actor: CurrentUser, absence_id: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        assert_admin(actor)
+        existing = self._db["monthly_absences"].find_one({"id": absence_id})
+        if not existing:
+            raise NotFoundError("monthly_absence", absence_id)
+
+        merged_payload = {
+            "student_id": existing.get("student_key") or existing.get("student_id"),
+            "month_year": payload.get("month_year") or existing.get("month_year"),
+            "status": payload.get("status") or "ABSENT FOR MONTH",
+            "reported_by_teacher": payload.get("reported_by_teacher")
+            or existing.get("reported_by_teacher"),
+            "teacher_contact": payload.get("teacher_contact")
+            or existing.get("teacher_contact"),
+            "reason": payload.get("reason") or existing.get("reason"),
+            "remarks": payload.get("remarks")
+            if "remarks" in payload
+            else existing.get("remarks"),
+        }
+        return self.record_monthly_absence(actor, merged_payload)
+
+    def delete_monthly_absence(
+        self, actor: CurrentUser, absence_id: str, reason: str = "Admin correction"
+    ) -> dict[str, Any]:
+        """Revoke a monthly absence record and revert that month to UNPAID with an audit log."""
+        assert_admin(actor)
+        existing = self._db["monthly_absences"].find_one({"id": absence_id})
+        if not existing:
+            raise NotFoundError("monthly_absence", absence_id)
+
+        s_key = existing.get("student_key")
+        m_yr = existing.get("month_year")
+        self._db["monthly_absences"].delete_one({"id": absence_id})
+        if s_key and m_yr:
+            self._db["fee_payments"].delete_many(
+                {
+                    "student_key": s_key,
+                    "month_year": m_yr,
+                    "status": {"$in": ["ABSENT FOR MONTH", "PENDING CONFIRMATION"]},
+                }
+            )
+        self.log_activity(
+            actor,
+            "REVOKE_MONTHLY_ABSENCE",
+            f"{existing.get('student_name')} ({m_yr})",
+            {"reason": reason},
+        )
+        return {"deleted": True, "id": absence_id, "reverted_to": "UNPAID"}
+
+    def list_monthly_absences(
+        self,
+        actor: CurrentUser,
+        *,
+        month_year: str | None = None,
+        year: int | None = None,
+        student_name: str | None = None,
+        student_id: str | None = None,
+        course: str | None = None,
+        teacher: str | None = None,
+        recorded_by_admin: str | None = None,
+        status: str | None = None,
+    ) -> dict[str, Any]:
+        assert_admin(actor)
+        all_absences = list(
+            self._db["monthly_absences"]
+            .find({}, {"_id": 0})
+            .sort([("month_year", -1), ("updated_at", -1)])
+        )
+
+        # Build map of student_key -> set of confirmed absent month_years to detect consecutive absences
+        absent_months_by_student: dict[str, set[str]] = {}
+        for ab in all_absences:
+            if ab.get("status") == "ABSENT FOR MONTH":
+                sk = str(ab.get("student_key") or ab.get("student_id") or "")
+                if sk:
+                    absent_months_by_student.setdefault(sk, set()).add(
+                        str(ab.get("month_year") or "")
+                    )
+
+        consecutive_student_keys: set[str] = set()
+        for sk, m_set in absent_months_by_student.items():
+            for ym in m_set:
+                if _prev_month_key(ym) in m_set:
+                    consecutive_student_keys.add(sk)
+                    break
+
+        filtered: list[dict[str, Any]] = []
+        for ab in all_absences:
+            if (
+                month_year
+                and month_year.strip()
+                and month_year.strip().upper() != "ALL"
+                and ab.get("month_year") != month_year.strip()
+            ):
+                continue
+            if (
+                year is not None
+                and not str(ab.get("month_year") or "").startswith(f"{year}-")
+            ):
+                continue
+            if (
+                student_name
+                and student_name.strip()
+                and student_name.strip().lower()
+                not in str(ab.get("student_name") or "").lower()
+            ):
+                continue
+            if (
+                student_id
+                and student_id.strip()
+                and student_id.strip().lower()
+                not in str(ab.get("student_id") or "").lower()
+            ):
+                continue
+            if (
+                course
+                and course.strip()
+                and course.strip().upper() != "ALL"
+                and str(ab.get("course") or "").upper() != course.strip().upper()
+            ):
+                continue
+            if (
+                teacher
+                and teacher.strip()
+                and teacher.strip().lower()
+                not in str(ab.get("reported_by_teacher") or "").lower()
+            ):
+                continue
+            if (
+                recorded_by_admin
+                and recorded_by_admin.strip()
+                and recorded_by_admin.strip().lower()
+                not in (
+                    f"{ab.get('recorded_by_name', '')} {ab.get('recorded_by_admin_id', '')}".lower()
+                )
+            ):
+                continue
+            if (
+                status
+                and status.strip()
+                and status.strip().upper() != "ALL"
+                and str(ab.get("status") or "").upper() != status.strip().upper()
+            ):
+                continue
+
+            sk = str(ab.get("student_key") or ab.get("student_id") or "")
+            ab_copy = {
+                **ab,
+                "has_consecutive_absence": sk in consecutive_student_keys,
+                "total_absent_months_for_student": len(
+                    absent_months_by_student.get(sk, set())
+                ),
+            }
+            filtered.append(ab_copy)
+
+        confirmed_list = [
+            x for x in filtered if x.get("status") == "ABSENT FOR MONTH"
+        ]
+        pending_list = [
+            x for x in filtered if x.get("status") == "PENDING CONFIRMATION"
+        ]
+        total_exempted_amt = sum(
+            float(x.get("exempted_fee_amount", 0)) for x in confirmed_list
+        )
+        consecutive_in_view = {
+            str(x.get("student_key") or x.get("student_id"))
+            for x in filtered
+            if x.get("has_consecutive_absence")
+        }
+
+        notif_logs = list(
+            self._db["notification_logs"]
+            .find({"type": "TEACHER_MONTHLY_ABSENCE_CONFIRMATION"}, {"_id": 0})
+            .sort([("created_at", -1)])
+            .limit(50)
+        )
+
+        return {
+            "total_absent_students": len(confirmed_list),
+            "total_fee_exempted_students": len(confirmed_list),
+            "total_exempted_amount": round(total_exempted_amt, 2),
+            "consecutive_absent_students_count": len(consecutive_in_view),
+            "pending_confirmation_count": len(pending_list),
+            "items": filtered,
+            "notification_logs": notif_logs,
+        }
 
     # -------------------------------------------------------------------------
     # Cash Flow Management — SUPER_ADMIN ONLY (3-Tier RBAC, No Secondary Lock)
@@ -247,7 +804,6 @@ class ManagementService:
     def verify_cashflow_access(
         self, actor: CurrentUser, supplied_password: str | None = None
     ) -> dict[str, bool]:
-        """Strictly require Role.SUPER_ADMIN (3-tier RBAC without secondary lock)."""
         assert_super_admin(actor)
         return {"unlocked": True}
 
@@ -269,9 +825,11 @@ class ManagementService:
         )
         year_prefix = f"{year}-"
 
-        # 1. All PAID fee payments (Income)
-        paid_fps = list(self._db["fee_payments"].find({"status": "PAID"}))
-        # 2. All recorded expenses
+        paid_fps = list(
+            self._db["fee_payments"].find(
+                {"status": {"$in": ["PAID", "PARTIALLY PAID"]}}
+            )
+        )
         all_expenses = list(
             self._db["expenses"].find({}, {"_id": 0}).sort([("expense_date", -1)])
         )
@@ -287,7 +845,7 @@ class ManagementService:
         monthly_cash = Decimal("0.00")
         monthly_online = Decimal("0.00")
 
-        twelve_months_flow: dict[str, dict[str, float]] = {
+        twelve_months_flow: dict[str, dict[str, Any]] = {
             f"{year}-{m:02d}": {
                 "month_year": f"{year}-{m:02d}",
                 "month_label": format_month_label(f"{year}-{m:02d}"),
@@ -308,7 +866,7 @@ class ManagementService:
                 ref = str(fp.get("razorpay_payment_id") or "")
                 mode = (
                     "CASH"
-                    if ref.startswith(("CASH", "ADMIN", "OFFLINE"))
+                    if ref.startswith(("CASH", "ADMIN", "OFFLINE", "CSV"))
                     else "ONLINE"
                 )
             is_cash = mode == "CASH"
@@ -444,7 +1002,7 @@ class ManagementService:
             "amount": amount,
             "payment_mode": payment_mode,
             "expense_date": expense_date,
-            "recorded_by": actor.identifier or "BWADMIN",
+            "recorded_by": actor.full_name or actor.identifier or "BWADMIN",
             "created_at": datetime.now(tz=UTC).isoformat(),
         }
         self._db["expenses"].insert_one(doc)
@@ -472,7 +1030,7 @@ class ManagementService:
         return {"deleted": True, "id": expense_id}
 
     # -------------------------------------------------------------------------
-    # Online Admission Form Submission & Super Admin Verification
+    # Online Admission Form Submission (Both CERT RGVCSM & NON-CERT Brightway Forms)
     # -------------------------------------------------------------------------
     def submit_admission(self, payload: dict[str, Any]) -> dict[str, Any]:
         settings = self.get_system_settings()
@@ -481,22 +1039,48 @@ class ManagementService:
                 "Online Admission Form is currently turned OFF by the Super Admin."
             )
 
+        form_type = str(payload.get("form_type") or payload.get("category") or "CERT").strip().upper()
+        if "NON" in form_type:
+            form_type = "NON-CERT"
+        else:
+            form_type = "CERT"
+
         student_name = str(
             payload.get("student_name") or payload.get("name") or ""
         ).strip()
         parent_name = str(
-            payload.get("parent_name") or payload.get("father_name") or ""
+            payload.get("parent_name")
+            or payload.get("father_name")
+            or payload.get("guardian_name")
+            or ""
         ).strip()
+        mother_name = str(payload.get("mother_name") or "").strip()
+        guardian_occupation = str(payload.get("guardian_occupation") or "").strip()
         dob = str(payload.get("dob") or payload.get("date_of_birth") or "").strip()
         contact_number = str(
             payload.get("contact_number") or payload.get("phone") or ""
         ).strip()
+        whatsapp_number = str(
+            payload.get("whatsapp_number") or contact_number
+        ).strip()
+        guardian_contact = str(payload.get("guardian_contact") or "").strip()
         address = str(payload.get("address") or "").strip()
-        course = (
-            str(payload.get("course") or payload.get("batch") or "ADOAP")
-            .strip()
-            .upper()
-        )
+        pin_code = str(payload.get("pin_code") or "").strip()
+        gender = str(payload.get("gender") or payload.get("sex") or "").strip()
+        medium = str(payload.get("medium") or "E").strip()
+        religion = str(payload.get("religion") or "").strip()
+        qualification = str(payload.get("qualification") or "").strip()
+        course_name = str(
+            payload.get("course_name") or payload.get("sub_course") or payload.get("course") or form_type
+        ).strip().upper()
+        course_code = str(payload.get("course_code") or "").strip().upper()
+        asc_centre_name = str(
+            payload.get("asc_centre_name") or "BRIGHTWAY COMPUTER EDUCATION"
+        ).strip()
+        asc_centre_code = str(payload.get("asc_centre_code") or "WB-631").strip()
+        reference_from = str(payload.get("reference_from") or "").strip()
+        class_timing = str(payload.get("class_timing") or "").strip()
+
         admission_date = str(
             payload.get("admission_date")
             or datetime.now(tz=UTC).strftime("%Y-%m-%d")
@@ -511,12 +1095,28 @@ class ManagementService:
         doc = {
             "id": str(uuid4()),
             "application_number": f"BW-ADM-{datetime.now(tz=UTC).strftime('%Y%m%d')}-{uuid4().hex[:4].upper()}",
+            "form_type": form_type,
             "student_name": student_name,
             "parent_name": parent_name,
+            "mother_name": mother_name,
+            "guardian_occupation": guardian_occupation,
             "dob": dob,
+            "gender": gender,
+            "medium": medium,
+            "religion": religion,
+            "qualification": qualification,
             "contact_number": re.sub(r"[^0-9]", "", contact_number)[-10:],
-            "address": address,
-            "course": course,
+            "whatsapp_number": re.sub(r"[^0-9]", "", whatsapp_number)[-10:] if whatsapp_number else "",
+            "guardian_contact": guardian_contact,
+            "address": f"{address} {('PIN: ' + pin_code) if pin_code else ''}".strip(),
+            "pin_code": pin_code,
+            "course": form_type,
+            "course_name": course_name,
+            "course_code": course_code,
+            "asc_centre_name": asc_centre_name,
+            "asc_centre_code": asc_centre_code,
+            "reference_from": reference_from,
+            "class_timing": class_timing,
             "admission_date": admission_date,
             "photo_url": photo_data_url,
             "status": "PENDING",
@@ -525,7 +1125,12 @@ class ManagementService:
         }
         self._db["admissions"].insert_one(doc)
         doc.pop("_id", None)
-        self.log_activity(None, "SUBMIT_ONLINE_ADMISSION", student_name, {"course": course})
+        self.log_activity(
+            None,
+            "SUBMIT_ONLINE_ADMISSION",
+            student_name,
+            {"form_type": form_type, "course_name": course_name},
+        )
         return doc
 
     def list_admissions(
@@ -553,12 +1158,13 @@ class ManagementService:
         if not adm:
             raise NotFoundError("admission", admission_id)
 
-        student_id = (
-            str(payload.get("student_id") or "").strip().upper()
-        )
+        form_cat = "NON-CERT" if "NON" in str(adm.get("form_type") or adm.get("course") or "").upper() else "CERT"
+        prefix = "BW26" if form_cat == "NON-CERT" else "RG26"
+
+        student_id = str(payload.get("student_id") or "").strip().upper()
         if not student_id:
             seq = self._db["students"].count_documents({}) + 1
-            student_id = f"RG27{seq:04d}"
+            student_id = f"{prefix}{seq:04d}"
 
         dup = self._db["students"].find_one({"student_id": student_id})
         if dup:
@@ -587,8 +1193,9 @@ class ManagementService:
             "dob": adm.get("dob") or "",
             "contact_number": contact,
             "address": adm.get("address") or "",
-            "course": adm.get("course") or "ADOAP",
-            "batch": adm.get("course") or "ADOAP",
+            "course": form_cat,
+            "batch": form_cat,
+            "sub_course": adm.get("course_name") or form_cat,
             "admission_date": adm.get("admission_date")
             or datetime.now(tz=UTC).strftime("%Y-%m-%d"),
             "monthly_fee": monthly_fee,
@@ -608,7 +1215,7 @@ class ManagementService:
                     "status": "APPROVED",
                     "assigned_student_id": student_id,
                     "approved_student_uuid": new_student_uuid,
-                    "approved_by": actor.identifier or "BWADMIN",
+                    "approved_by": actor.full_name or actor.identifier or "BWADMIN",
                     "approved_at": datetime.now(tz=UTC).isoformat(),
                 }
             },
@@ -619,7 +1226,7 @@ class ManagementService:
             actor,
             "APPROVE_ADMISSION",
             f"{name} -> {student_id}",
-            {"course": student_doc["course"], "monthly_fee": monthly_fee},
+            {"course": form_cat, "monthly_fee": monthly_fee},
         )
         return {
             "admission": updated_adm,
@@ -639,7 +1246,7 @@ class ManagementService:
             {
                 "$set": {
                     "status": "REJECTED",
-                    "rejected_by": actor.identifier or "BWADMIN",
+                    "rejected_by": actor.full_name or actor.identifier or "BWADMIN",
                     "rejected_at": datetime.now(tz=UTC).isoformat(),
                 }
             },
@@ -657,8 +1264,8 @@ class ManagementService:
             defaults = [
                 {
                     "id": str(uuid4()),
-                    "title": "RGYCSM Annual Certificate Convocation",
-                    "year": 2027,
+                    "title": "RGVCSM Annual Certificate Convocation",
+                    "year": 2026,
                     "description": "Official diploma and certificate distribution ceremony at Brightway Computer Education.",
                     "visible_to_students": True,
                     "photos": [],
@@ -668,7 +1275,7 @@ class ManagementService:
                     "id": str(uuid4()),
                     "title": "Practical Computer Laboratory & Project Exhibition",
                     "year": 2026,
-                    "description": "Students working on 1:1 practical computer terminals in ADOAP, DCAE, DDTP, and Python batches.",
+                    "description": "Students working on 1:1 practical computer terminals in CERT & NON-CERT batches.",
                     "visible_to_students": True,
                     "photos": [],
                     "created_at": datetime.now(tz=UTC).isoformat(),
@@ -708,7 +1315,7 @@ class ManagementService:
         title = str(payload.get("title") or "").strip()
         if not title:
             raise ValidationError("Album title is required.")
-        year = int(payload.get("year") or 2027)
+        year = int(payload.get("year") or 2026)
         description = str(payload.get("description") or "").strip()
         visible = bool(payload.get("visible_to_students", True))
 
@@ -745,7 +1352,7 @@ class ManagementService:
                     "id": str(uuid4()),
                     "caption": str(p.get("caption") or album["title"]).strip(),
                     "image_url": img_url,
-                    "year": album.get("year", 2027),
+                    "year": album.get("year", 2026),
                     "uploaded_at": now_iso,
                 }
             )
@@ -802,6 +1409,11 @@ class ManagementService:
             "students",
             "admins",
             "fee_payments",
+            "invoice_counters",
+            "monthly_absences",
+            "payment_date_audits",
+            "whatsapp_logs",
+            "notification_logs",
             "expenses",
             "admissions",
             "photo_albums",
@@ -812,7 +1424,7 @@ class ManagementService:
         snapshot: dict[str, Any] = {
             "institute": "BRIGHTWAY COMPUTER EDUCATION",
             "exported_at": datetime.now(tz=UTC).isoformat(),
-            "exported_by": actor.identifier or "BWADMIN",
+            "exported_by": actor.full_name or actor.identifier or "BWADMIN",
             "collections": {},
         }
         for col in collections:

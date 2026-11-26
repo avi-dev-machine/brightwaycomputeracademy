@@ -1,17 +1,20 @@
 """Unified Institute Management Router (`/api/v1/admin`, `/api/v1/admissions`, `/api/v1/albums`).
 
 Enforces strict Three-Level RBAC:
-- `SuperAdminDep` (`SUPER_ADMIN` only): Student CRUD, Admin Management, Cash Flow (with secondary password),
+- `SuperAdminDep` (`SUPER_ADMIN` only): Student CRUD, Fee Admin Account Management (Create, Reset Password,
+  Activate/Deactivate, Remove while preserving historical invoices), Cash Flow Management,
   Online Admission Approval, Photo Albums Management, System ON/OFF Toggles, Activity Logs, Database Backup.
-- `AdminDep` (`SUPER_ADMIN` or `ADMIN`): Monthly Fee Management (12 months), Fee Status Updates,
-  Daily Collection Report, Payment Correction History, and Fee/Student Excel Exports.
+- `AdminDep` (`SUPER_ADMIN` or `ADMIN` / Fee Admin): Student Directory Access, Monthly Fee Management (12 months),
+  Fee Status Updates (`PAID`, `UNPAID`, `ABSENT FOR MONTH`, `PARTIALLY PAID`, `PENDING CONFIRMATION`),
+  Generalized Bill Generation, Payment Date Editing with Audit Trail, Monthly Absence Tracker & Teacher Notifications,
+  WhatsApp Receipt Dispatch & Logs, Daily Collection Report, and Excel Exports.
 """
 
 import json
 from typing import Any
 
 from fastapi import APIRouter, Header, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.v1.students import StudentWritePayload
 from app.core.constants import get_active_month
@@ -38,9 +41,18 @@ def management_service(c: ContainerDep) -> ManagementService:
 
 
 class FeeStatusTogglePayload(BaseModel):
-    status: str = Field(default="PAID", pattern=r"^(PAID|UNPAID|PENDING|FAILED)$")
+    model_config = ConfigDict(extra="ignore")
+
+    status: str = Field(default="PAID", max_length=32)
     month: str | None = Field(default=None)
     amount: float | None = Field(default=None, ge=0)
+    discount: float | None = Field(default=None, ge=0)
+    admission_fees: float | None = Field(default=None, ge=0)
+    tuition_fees: float | None = Field(default=None, ge=0)
+    exam_fees: float | None = Field(default=None, ge=0)
+    prospectus_fees: float | None = Field(default=None, ge=0)
+    other_fees: float | None = Field(default=None, ge=0)
+    payment_date: str | None = Field(default=None, max_length=64)
     payment_mode: str | None = Field(default="CASH", max_length=32)
     received_by: str | None = Field(default=None, max_length=120)
     reference: str | None = Field(default=None, max_length=120)
@@ -48,18 +60,50 @@ class FeeStatusTogglePayload(BaseModel):
 
 
 class CreateAdminPayload(BaseModel):
-    username: str = Field(min_length=3, max_length=64)
-    password: str = Field(min_length=6, max_length=128)
-    role: str = Field(default="ADMIN", pattern=r"^(SUPER_ADMIN|ADMIN)$")
+    model_config = ConfigDict(extra="ignore")
+
+    full_name: str | None = Field(default=None, max_length=120)
     display_name: str | None = Field(default=None, max_length=120)
+    admin_id: str | None = Field(default=None, max_length=64)
+    username: str | None = Field(default=None, max_length=64)
+    email: str | None = Field(default=None, max_length=254)
+    password: str = Field(min_length=6, max_length=128)
+    contact_number: str | None = Field(default=None, max_length=32)
+    role: str = Field(default="ADMIN", max_length=32)
+
+
+class ResetAdminPasswordPayload(BaseModel):
+    new_password: str = Field(min_length=6, max_length=128)
+
+
+class AdminStatusPayload(BaseModel):
+    active: bool
+
+
+class MonthlyAbsencePayload(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    student_id: str = Field(min_length=1, max_length=128)
+    month_year: str | None = Field(default=None, max_length=32)
+    month: str | None = Field(default=None, max_length=32)
+    status: str = Field(default="ABSENT FOR MONTH", max_length=40)
+    reported_by_teacher: str = Field(default="Course Faculty", max_length=160)
+    teacher_contact: str | None = Field(default="", max_length=32)
+    reason: str = Field(
+        default="Not attending classes for the entire month", max_length=300
+    )
+    remarks: str | None = Field(default="", max_length=300)
 
 
 class CashFlowUnlockPayload(BaseModel):
-    password: str = Field(min_length=1, max_length=128)
+    password: str = Field(default="", max_length=128)
 
 
 class ExpenseCreatePayload(BaseModel):
-    description: str = Field(min_length=1, max_length=250)
+    model_config = ConfigDict(extra="ignore")
+
+    description: str | None = Field(default=None, max_length=250)
+    title: str | None = Field(default=None, max_length=250)
     category: str = Field(default="INSTITUTE_EXPENSE", max_length=80)
     amount: float = Field(gt=0)
     payment_mode: str = Field(default="CASH", max_length=32)
@@ -67,12 +111,32 @@ class ExpenseCreatePayload(BaseModel):
 
 
 class OnlineAdmissionPayload(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    form_type: str | None = Field(default="CERT", max_length=32)
     student_name: str = Field(min_length=1, max_length=200)
     parent_name: str | None = Field(default="", max_length=200)
+    mother_name: str | None = Field(default="", max_length=200)
+    guardian_occupation: str | None = Field(default="", max_length=200)
     dob: str | None = Field(default="", max_length=32)
+    gender: str | None = Field(default="", max_length=32)
+    medium: str | None = Field(default="E", max_length=32)
+    religion: str | None = Field(default="", max_length=64)
+    qualification: str | None = Field(default="", max_length=300)
     contact_number: str = Field(min_length=10, max_length=32)
+    whatsapp_number: str | None = Field(default="", max_length=32)
+    guardian_contact: str | None = Field(default="", max_length=32)
     address: str | None = Field(default="", max_length=500)
-    course: str = Field(default="ADOAP", max_length=120)
+    pin_code: str | None = Field(default="", max_length=16)
+    course: str = Field(default="CERT", max_length=120)
+    course_name: str | None = Field(default="", max_length=120)
+    course_code: str | None = Field(default="", max_length=64)
+    asc_centre_name: str | None = Field(
+        default="BRIGHTWAY COMPUTER EDUCATION", max_length=160
+    )
+    asc_centre_code: str | None = Field(default="WB-631", max_length=64)
+    reference_from: str | None = Field(default="", max_length=120)
+    class_timing: str | None = Field(default="", max_length=120)
     admission_date: str | None = Field(default=None, max_length=32)
     photo_data_url: str | None = Field(default=None)
 
@@ -85,7 +149,7 @@ class ApproveAdmissionPayload(BaseModel):
 
 class AlbumCreatePayload(BaseModel):
     title: str = Field(min_length=1, max_length=200)
-    year: int = Field(default=2027, ge=2000, le=2100)
+    year: int = Field(default=2026, ge=2000, le=2100)
     description: str | None = Field(default="", max_length=500)
     visible_to_students: bool = True
 
@@ -163,6 +227,13 @@ def admin_set_fee_status(
         month_year=resolved_month,
         status=payload.status,
         amount=payload.amount,
+        discount=payload.discount,
+        admission_fees=payload.admission_fees,
+        tuition_fees=payload.tuition_fees,
+        exam_fees=payload.exam_fees,
+        prospectus_fees=payload.prospectus_fees,
+        other_fees=payload.other_fees,
+        payment_date=payload.payment_date,
         payment_mode=payload.payment_mode,
         received_by=payload.received_by,
         reference=payload.reference,
@@ -172,7 +243,11 @@ def admin_set_fee_status(
         user,
         "UPDATE_FEE_STATUS",
         f"{student_id} ({resolved_month})",
-        {"status": payload.status, "payment_mode": payload.payment_mode},
+        {
+            "status": payload.status,
+            "payment_mode": payload.payment_mode,
+            "invoice_number": res.get("invoice_number"),
+        },
     )
     return ok(res)
 
@@ -193,6 +268,90 @@ def admin_payment_corrections(
     limit: int = 100,
 ) -> ApiResponse[list[dict[str, Any]]]:
     return ok(payment_service(container).list_payment_corrections(limit))
+
+
+# -----------------------------------------------------------------------------
+# 1B. Section 4: Monthly Absence Tracker (Accessible to SUPER_ADMIN and ADMIN)
+# -----------------------------------------------------------------------------
+@router.get("/absences", response_model=ApiResponse[dict[str, Any]])
+def list_monthly_absences(
+    user: AdminDep,
+    container: ContainerDep,
+    month_year: str | None = None,
+    month: str | None = None,
+    year: int | None = None,
+    student_name: str | None = None,
+    student_id: str | None = None,
+    course: str | None = None,
+    teacher: str | None = None,
+    recorded_by_admin: str | None = None,
+    status: str | None = None,
+) -> ApiResponse[dict[str, Any]]:
+    return ok(
+        management_service(container).list_monthly_absences(
+            user,
+            month_year=month_year or month,
+            year=year,
+            student_name=student_name,
+            student_id=student_id,
+            course=course,
+            teacher=teacher,
+            recorded_by_admin=recorded_by_admin,
+            status=status,
+        )
+    )
+
+
+@router.post(
+    "/absences",
+    response_model=ApiResponse[dict[str, Any]],
+    status_code=status.HTTP_201_CREATED,
+)
+def record_monthly_absence(
+    payload: MonthlyAbsencePayload,
+    user: AdminDep,
+    container: ContainerDep,
+) -> ApiResponse[dict[str, Any]]:
+    return ok(
+        management_service(container).record_monthly_absence(
+            user, payload.model_dump(exclude_none=True)
+        )
+    )
+
+
+@router.patch(
+    "/absences/{absence_id}", response_model=ApiResponse[dict[str, Any]]
+)
+@router.put(
+    "/absences/{absence_id}", response_model=ApiResponse[dict[str, Any]]
+)
+def update_monthly_absence(
+    absence_id: str,
+    payload: dict[str, Any],
+    user: AdminDep,
+    container: ContainerDep,
+) -> ApiResponse[dict[str, Any]]:
+    return ok(
+        management_service(container).update_monthly_absence(
+            user, absence_id, payload
+        )
+    )
+
+
+@router.delete(
+    "/absences/{absence_id}", response_model=ApiResponse[dict[str, Any]]
+)
+def delete_monthly_absence(
+    absence_id: str,
+    user: AdminDep,
+    container: ContainerDep,
+    reason: str = "Admin correction",
+) -> ApiResponse[dict[str, Any]]:
+    return ok(
+        management_service(container).delete_monthly_absence(
+            user, absence_id, reason=reason
+        )
+    )
 
 
 # -----------------------------------------------------------------------------
@@ -221,7 +380,7 @@ def export_monthly_fees_sheet(
     _user: AdminDep,
     container: ContainerDep,
     month: str | None = None,
-    year: int = 2027,
+    year: int = 2026,
     format: str = "xlsx",
 ) -> Response:
     content, media_type, filename = csv_import_service(container).export_monthly_fees(
@@ -302,10 +461,11 @@ def admin_delete_student(
 
 
 # -----------------------------------------------------------------------------
-# 4. Admin Accounts Management — SUPER_ADMIN ONLY
+# 4. Section 3: Fee Admin Accounts Management — SUPER_ADMIN ONLY
 # -----------------------------------------------------------------------------
 @router.get("/admins", response_model=ApiResponse[list[dict[str, Any]]])
 @router.get("/users", response_model=ApiResponse[list[dict[str, Any]]])
+@router.get("/fee-admins", response_model=ApiResponse[list[dict[str, Any]]])
 def list_admin_accounts(
     user: SuperAdminDep,
     container: ContainerDep,
@@ -323,16 +483,68 @@ def list_admin_accounts(
     response_model=ApiResponse[dict[str, Any]],
     status_code=status.HTTP_201_CREATED,
 )
+@router.post(
+    "/fee-admins",
+    response_model=ApiResponse[dict[str, Any]],
+    status_code=status.HTTP_201_CREATED,
+)
 def create_admin_account(
     payload: CreateAdminPayload,
     user: SuperAdminDep,
     container: ContainerDep,
 ) -> ApiResponse[dict[str, Any]]:
-    return ok(management_service(container).create_admin(user, payload.model_dump()))
+    return ok(
+        management_service(container).create_admin(
+            user, payload.model_dump(exclude_none=True)
+        )
+    )
+
+
+@router.post(
+    "/admins/{admin_id}/reset-password",
+    response_model=ApiResponse[dict[str, Any]],
+)
+@router.post(
+    "/users/{admin_id}/reset-password",
+    response_model=ApiResponse[dict[str, Any]],
+)
+def reset_fee_admin_password(
+    admin_id: str,
+    payload: ResetAdminPasswordPayload,
+    user: SuperAdminDep,
+    container: ContainerDep,
+) -> ApiResponse[dict[str, Any]]:
+    return ok(
+        management_service(container).reset_admin_password(
+            user, admin_id, payload.new_password
+        )
+    )
+
+
+@router.patch(
+    "/admins/{admin_id}/status",
+    response_model=ApiResponse[dict[str, Any]],
+)
+@router.patch(
+    "/users/{admin_id}/status",
+    response_model=ApiResponse[dict[str, Any]],
+)
+def set_fee_admin_status(
+    admin_id: str,
+    payload: AdminStatusPayload,
+    user: SuperAdminDep,
+    container: ContainerDep,
+) -> ApiResponse[dict[str, Any]]:
+    return ok(
+        management_service(container).set_admin_active_status(
+            user, admin_id, payload.active
+        )
+    )
 
 
 @router.delete("/admins/{admin_id}", response_model=ApiResponse[dict[str, Any]])
 @router.delete("/users/{admin_id}", response_model=ApiResponse[dict[str, Any]])
+@router.delete("/fee-admins/{admin_id}", response_model=ApiResponse[dict[str, Any]])
 def delete_admin_account(
     admin_id: str,
     user: SuperAdminDep,
@@ -342,7 +554,7 @@ def delete_admin_account(
 
 
 # -----------------------------------------------------------------------------
-# 5. Cash Flow Management — SUPER_ADMIN ONLY + Additional Password Protection
+# 5. Cash Flow Management — SUPER_ADMIN ONLY
 # -----------------------------------------------------------------------------
 @router.post("/cash-flow/unlock", response_model=ApiResponse[dict[str, bool]])
 def unlock_cash_flow(

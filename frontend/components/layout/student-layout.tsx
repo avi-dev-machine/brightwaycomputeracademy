@@ -34,9 +34,11 @@ export function StudentLayout({ children }: { children: ReactNode }) {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-6">
             <Link href="/student" className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-[#FBBF24] ring-1 ring-[#FBBF24]/40">
-                <GraduationCap className="h-5 w-5" />
-              </div>
+              <img
+                src="/brightway-logo.png"
+                alt="Brightway Computer Education"
+                className="h-9 w-auto rounded bg-white p-0.5 object-contain"
+              />
               <div className="flex flex-col">
                 <span className="font-display text-base font-extrabold tracking-tight text-white leading-none">
                   BRIGHTWAY
