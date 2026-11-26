@@ -270,19 +270,25 @@ export default function MonthlyFeeManagementPage() {
   });
 
   // 3. Payment Correction History Query
-  const { data: corrections } = useQuery<PaymentCorrectionItem[]>({
+  const { data: rawCorrections } = useQuery<PaymentCorrectionItem[]>({
     queryKey: ["admin", "payment-corrections"],
     queryFn: () =>
       api.get<PaymentCorrectionItem[]>("/v1/admin/payment-corrections"),
     enabled: viewTab === "CORRECTION_HISTORY",
   });
+  const corrections: PaymentCorrectionItem[] = Array.isArray(rawCorrections)
+    ? rawCorrections
+    : [];
 
   // 4. WhatsApp Delivery Logs Query
-  const { data: whatsappLogs } = useQuery<WhatsAppLogItem[]>({
+  const { data: rawWhatsappLogs } = useQuery<WhatsAppLogItem[]>({
     queryKey: ["admin", "whatsapp-logs"],
     queryFn: () => api.get<WhatsAppLogItem[]>("/v1/payments/whatsapp-logs"),
     enabled: viewTab === "WHATSAPP_LOGS",
   });
+  const whatsappLogs: WhatsAppLogItem[] = Array.isArray(rawWhatsappLogs)
+    ? rawWhatsappLogs
+    : [];
 
   const openPaymentModal = (
     student: MatrixStudentRow,
@@ -521,6 +527,7 @@ export default function MonthlyFeeManagementPage() {
 
           <a
             href={`/api/backend/v1/admin/export/monthly-fees?month=${activeMonth}&year=${selectedYear}&format=xlsx`}
+            download={`Brightway-Monthly-Fees-${activeMonth}.xlsx`}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-slate-950 px-4 py-2.5 text-xs font-extrabold shadow-md"
           >
             <Download className="h-4 w-4" />
@@ -529,6 +536,7 @@ export default function MonthlyFeeManagementPage() {
 
           <a
             href="/api/backend/v1/admin/export/payment-history?format=xlsx"
+            download="Brightway-All-Payments.xlsx"
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 px-4 py-2.5 text-xs font-extrabold shadow-md"
           >
             <Download className="h-4 w-4" />
@@ -1492,7 +1500,7 @@ export default function MonthlyFeeManagementPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {!corrections || corrections.length === 0 ? (
+                {corrections.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-slate-500">
                       No payment corrections logged yet.
@@ -1571,7 +1579,7 @@ export default function MonthlyFeeManagementPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {!whatsappLogs || whatsappLogs.length === 0 ? (
+                {whatsappLogs.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-slate-500">
                       No WhatsApp receipt dispatches logged yet. Mark any student month as PAID to trigger an automatic receipt.

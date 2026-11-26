@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
-  GraduationCap,
   LayoutDashboard,
   CreditCard,
   IdCard,

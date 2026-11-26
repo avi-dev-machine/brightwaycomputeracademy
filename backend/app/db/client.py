@@ -142,9 +142,14 @@ def init_pool(settings: Settings | None = None) -> Any:
                     {
                         "id": str(uuid4()),
                         "username": "FEESADMIN",
+                        "admin_id": "ADM001",
+                        "full_name": "Brightway Fee Admin",
+                        "email": "feeadmin@brightway.edu.in",
+                        "contact_number": "8013554924",
                         "password_hash": hash_password("Brightway@Fees2026!"),
                         "role": "ADMIN",
-                        "display_name": "Fees Management Admin",
+                        "display_name": "Brightway Fee Admin (ADM001)",
+                        "active": True,
                         "created_at": datetime.now(tz=UTC),
                     }
                 )

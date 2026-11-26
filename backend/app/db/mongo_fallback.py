@@ -347,6 +347,7 @@ class InProcessMongoDatabase:
     def __init__(self, storage_path: Path, name: str = "brightway") -> None:
         self.name = name
         self._path = storage_path
+        self._loaded = False
         self._data: dict[str, list[dict[str, Any]]] = {
             "students": [],
             "admins": [],
@@ -356,6 +357,8 @@ class InProcessMongoDatabase:
 
     def _load(self) -> None:
         with _LOCK:
+            if self._loaded:
+                return
             source_path = self._path
             if not source_path.exists():
                 bundled_seed = Path(__file__).resolve().parent / "seed_data.json"
@@ -372,6 +375,7 @@ class InProcessMongoDatabase:
                         self._flush()
                 except Exception:
                     pass
+            self._loaded = True
 
     def _flush(self) -> None:
         with _LOCK:

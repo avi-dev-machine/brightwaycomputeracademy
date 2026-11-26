@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import {
-  GraduationCap,
   Menu,
   X,
   ArrowRight,

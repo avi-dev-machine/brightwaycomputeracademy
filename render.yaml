@@ -12,6 +12,8 @@ services:
         value: production
       - key: PYTHON_VERSION
         value: 3.12.10
+      - key: SUPER_ADMIN_EMAIL
+        value: rgvcsm.kolkata@gmail.com
       - key: MONGODB_DB_NAME
         value: brightway
       - key: MONGODB_URI
@@ -20,9 +22,33 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         value: https://brightwaycomputeracademy.vercel.app,http://localhost:3000
+      - key: PUBLIC_APP_URL
+        value: https://brightwaycomputeracademy.vercel.app
       - key: RAZORPAY_KEY_ID
         sync: false
       - key: RAZORPAY_KEY_SECRET
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: WHATSAPP_PROVIDER
+        value: openwa
+      - key: OPENWA_BASE_URL
+        sync: false
+      - key: OPENWA_API_KEY
+        sync: false
+      - key: OPENWA_SESSION_ID
+        value: default
+      - key: SMS_PROVIDER
+        value: greensms
+      - key: GREENSMS_API_BASE
+        value: https://api3.greensms.ru
+      - key: GREENSMS_TOKEN
+        sync: false
+      - key: GREENSMS_USER
+        sync: false
+      - key: GREENSMS_PASS
+        sync: false
+      - key: GREENSMS_FROM
+        value: BRIGHTWAY
+      - key: EMAIL_API_KEY
         sync: false

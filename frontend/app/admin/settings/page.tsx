@@ -417,6 +417,7 @@ export default function SuperAdminSettingsPage() {
 
         <a
           href="/api/backend/v1/admin/backup"
+          download="Brightway-Database-Backup.json"
           className="inline-flex items-center gap-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 px-5 py-3 text-xs font-extrabold shadow-md transition-colors"
         >
           <Database className="h-4 w-4" />
