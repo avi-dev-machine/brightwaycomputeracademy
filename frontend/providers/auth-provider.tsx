@@ -49,7 +49,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       if (typeof window !== "undefined") {
         const path = window.location.pathname;
-        if (path.startsWith("/admin") || path.startsWith("/student")) {
+        if (
+          path.startsWith("/admin") ||
+          path.startsWith("/fee-admin") ||
+          path.startsWith("/student")
+        ) {
           router.replace("/login");
         }
       }

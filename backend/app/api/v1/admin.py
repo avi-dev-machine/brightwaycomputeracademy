@@ -788,7 +788,7 @@ def admin_delete_album(
 # -----------------------------------------------------------------------------
 @router.get("/settings", response_model=ApiResponse[dict[str, Any]])
 def get_admin_settings(
-    _user: AdminDep,
+    _user: SuperAdminDep,
     container: ContainerDep,
 ) -> ApiResponse[dict[str, Any]]:
     return ok(management_service(container).get_system_settings())

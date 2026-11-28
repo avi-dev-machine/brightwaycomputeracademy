@@ -14,6 +14,7 @@ import {
   Filter,
 } from "lucide-react";
 import { api } from "@/lib/api/client";
+import { useAuth } from "@/providers/auth-provider";
 import { TableSkeleton } from "@/components/ui/skeleton";
 
 export interface DirectoryStudentItem {
@@ -39,6 +40,7 @@ interface StudentDirectoryTableProps {
   subtitle?: string;
   defaultPageSize?: number;
   headerActions?: React.ReactNode;
+  basePath?: string;
 }
 
 type SortField = "name" | "student_id" | "contact_number" | "course";
@@ -48,7 +50,12 @@ export function StudentDirectoryTable({
   subtitle = "Click any Student Name or Student ID to open their complete Student Profile, Monthly Fee Calendar, Invoices, and Reminders.",
   defaultPageSize = 25,
   headerActions,
+  basePath,
 }: StudentDirectoryTableProps) {
+  const { user } = useAuth();
+  const resolvedBasePath =
+    basePath ||
+    (user?.role === "ADMIN" ? "/fee-admin/students" : "/admin/students");
   const [search, setSearch] = useState("");
   const [selectedCourse, setSelectedCourse] = useState("ALL");
   const [page, setPage] = useState(1);
@@ -237,7 +244,7 @@ export function StudentDirectoryTable({
             </thead>
             <tbody className="divide-y divide-slate-200 text-xs">
               {items.map((student) => {
-                const profileHref = `/admin/students/${encodeURIComponent(
+                const profileHref = `${resolvedBasePath}/${encodeURIComponent(
                   student.id
                 )}`;
                 return (

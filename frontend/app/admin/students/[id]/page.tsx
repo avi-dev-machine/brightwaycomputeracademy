@@ -244,6 +244,7 @@ export default function SharedStudentProfilePage() {
 
   const studentIdentifier = decodeURIComponent(String(params?.id || ""));
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
+  const directoryHref = isSuperAdmin ? "/admin/students" : "/fee-admin/students";
 
   const [selectedYear, setSelectedYear] = useState<number>(2026);
   const [showPreAdmissionMonths, setShowPreAdmissionMonths] = useState(false);
@@ -787,7 +788,7 @@ export default function SharedStudentProfilePage() {
           Could not locate student record for identifier: {studentIdentifier}
         </p>
         <Link
-          href="/admin/students"
+          href={directoryHref}
           className="inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] text-white px-4 py-2.5 text-xs font-extrabold"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -821,7 +822,7 @@ export default function SharedStudentProfilePage() {
       {/* Top Navigation & Student Identity Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <Link
-          href="/admin/students"
+          href={directoryHref}
           className="inline-flex items-center gap-2 text-xs font-extrabold text-[#1E3A8A] hover:text-[#2563EB]"
         >
           <ArrowLeft className="h-4 w-4" />

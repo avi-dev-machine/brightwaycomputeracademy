@@ -137,7 +137,38 @@ def init_pool(settings: Settings | None = None) -> Any:
             from uuid import uuid4
             from app.core.passwords import hash_password
 
-            if not db["admins"].find_one({"username": "FEESADMIN"}):
+            sa_doc = db["admins"].find_one({"role": "SUPER_ADMIN"}) or db["admins"].find_one({"username": "BWADMIN"})
+            if not sa_doc:
+                db["admins"].insert_one(
+                    {
+                        "id": str(uuid4()),
+                        "username": "BWADMIN",
+                        "admin_id": "SUPERADMIN",
+                        "full_name": "Avijnan Purkait",
+                        "display_name": "Avijnan Purkait (Super Admin)",
+                        "email": "rgycsm.kolkata@gmail.com",
+                        "contact_number": "8013554924",
+                        "password_hash": hash_password("Brightway@Admin2026!"),
+                        "role": "SUPER_ADMIN",
+                        "active": True,
+                        "created_at": datetime.now(tz=UTC),
+                    }
+                )
+            else:
+                sa_updates: dict[str, Any] = {
+                    "email": "rgycsm.kolkata@gmail.com",
+                    "admin_id": sa_doc.get("admin_id") or "SUPERADMIN",
+                    "role": "SUPER_ADMIN",
+                    "active": True,
+                }
+                if not sa_doc.get("password_hash"):
+                    sa_updates["password_hash"] = hash_password("Brightway@Admin2026!")
+                db["admins"].update_one({"id": str(sa_doc["id"])}, {"$set": sa_updates})
+
+            fa_doc = db["admins"].find_one(
+                {"$or": [{"username": "FEESADMIN"}, {"admin_id": "ADM001"}, {"email": "feeadmin@brightway.edu.in"}]}
+            )
+            if not fa_doc:
                 db["admins"].insert_one(
                     {
                         "id": str(uuid4()),
@@ -153,6 +184,17 @@ def init_pool(settings: Settings | None = None) -> Any:
                         "created_at": datetime.now(tz=UTC),
                     }
                 )
+            else:
+                fa_updates: dict[str, Any] = {
+                    "admin_id": fa_doc.get("admin_id") or "ADM001",
+                    "email": fa_doc.get("email") or "feeadmin@brightway.edu.in",
+                    "full_name": fa_doc.get("full_name") or "Brightway Fee Admin",
+                    "display_name": fa_doc.get("display_name") or "Brightway Fee Admin (ADM001)",
+                    "role": "ADMIN",
+                }
+                if not fa_doc.get("password_hash"):
+                    fa_updates["password_hash"] = hash_password("Brightway@Fees2026!")
+                db["admins"].update_one({"id": str(fa_doc["id"])}, {"$set": fa_updates})
     except Exception as exc:
         logger.warning("Auto-seed check warning: %s", exc)
     return db

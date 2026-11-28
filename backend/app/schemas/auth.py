@@ -20,6 +20,11 @@ class LoginRequest(BaseModel):
         description="Passcode, contact number, or admin password",
     )
     contact_number: str | None = Field(default=None, max_length=64)
+    expected_role: str | None = Field(
+        default=None,
+        max_length=32,
+        description="Optional expected role (SUPER_ADMIN, ADMIN, STUDENT) enforced during sign-in",
+    )
 
     @property
     def login_id(self) -> str:
@@ -51,6 +56,7 @@ class GoogleLoginRequest(BaseModel):
     access_token: str | None = Field(default=None)
     email: str | None = Field(default=None, max_length=254)
     name: str | None = Field(default=None, max_length=200)
+    password: str | None = Field(default=None, max_length=128)
 
 
 class RefreshRequest(BaseModel):

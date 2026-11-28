@@ -62,7 +62,7 @@ def seed_database(db: Any) -> None:
                 "admin_id": "SUPERADMIN",
                 "full_name": "Avijnan Purkait",
                 "display_name": "Avijnan Purkait (Super Admin)",
-                "email": "rgvcsm.kolkata@gmail.com",
+                "email": "rgycsm.kolkata@gmail.com",
                 "contact_number": "8013554924",
                 "password_hash": admin_hash,
                 "role": "SUPER_ADMIN",

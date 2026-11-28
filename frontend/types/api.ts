@@ -83,6 +83,7 @@ export interface LoginRequest {
   identifier?: string;
   email?: string;
   password: string;
+  expected_role?: "SUPER_ADMIN" | "ADMIN" | "STUDENT";
 }
 
 export interface GoogleLoginRequest {
@@ -91,6 +92,7 @@ export interface GoogleLoginRequest {
   access_token?: string;
   email?: string;
   name?: string;
+  password?: string;
 }
 
 /* ----------------------------------------------------------------- students */

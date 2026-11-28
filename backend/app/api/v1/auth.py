@@ -26,7 +26,11 @@ def login(
     secret = payload.secret
     container.login_limiter.hit(f"ip:{client_ip(request)}")
     container.login_limiter.hit(f"login:{login_id.lower()}")
-    return ok(auth_service(container).login(login_id, secret))
+    return ok(
+        auth_service(container).login(
+            login_id, secret, expected_role=payload.expected_role
+        )
+    )
 
 
 @router.post("/google", response_model=ApiResponse[TokenOut])

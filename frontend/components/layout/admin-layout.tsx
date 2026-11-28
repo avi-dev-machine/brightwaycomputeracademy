@@ -105,41 +105,6 @@ const superAdminNavItems = [
   },
 ];
 
-// Section 4: Fee Admin Navigation (Strictly 4 items)
-const feeAdminNavItems = [
-  {
-    href: "/admin",
-    label: "Dashboard",
-    icon: LayoutDashboard,
-    exact: true,
-  },
-  {
-    href: "/admin/students",
-    label: "Students",
-    icon: Users,
-  },
-  {
-    href: "/admin/fees",
-    label: "Payment History",
-    icon: CreditCard,
-  },
-  {
-    href: "/admin/account",
-    label: "My Account",
-    icon: UserCheck,
-  },
-];
-
-// Routes accessible to Fee Admin without redirecting away
-const FEE_ADMIN_ALLOWED_PREFIXES = [
-  "/admin/students",
-  "/admin/fees",
-  "/admin/account",
-  "/admin/receipts",
-  "/admin/absences",
-  "/admin/settings",
-];
-
 export function AdminLayout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showPwdModal, setShowPwdModal] = useState(false);
@@ -154,22 +119,33 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
   const isFeeAdmin = user?.role === "ADMIN";
-  const isAnyAdmin = isSuperAdmin || isFeeAdmin;
 
   useEffect(() => {
     if (!isLoading) {
-      if (!user || !isAnyAdmin) {
-        router.replace("/login?mode=admin");
-      } else if (isFeeAdmin && pathname !== "/admin") {
-        const allowed = FEE_ADMIN_ALLOWED_PREFIXES.some((prefix) =>
-          pathname.startsWith(prefix)
-        );
-        if (!allowed) {
-          router.replace("/admin");
+      if (!user) {
+        router.replace("/login?mode=super_admin");
+      } else if (isFeeAdmin) {
+        // Strictly separate Fee Admin onto /fee-admin routes
+        if (pathname.startsWith("/admin/students/")) {
+          const rest = pathname.replace("/admin/students/", "");
+          router.replace(`/fee-admin/students/${rest}`);
+        } else if (pathname.startsWith("/admin/students")) {
+          router.replace("/fee-admin/students");
+        } else if (
+          pathname.startsWith("/admin/fees") ||
+          pathname.startsWith("/admin/receipts")
+        ) {
+          router.replace("/fee-admin/payments");
+        } else if (pathname.startsWith("/admin/account")) {
+          router.replace("/fee-admin/account");
+        } else {
+          router.replace("/fee-admin");
         }
+      } else if (!isSuperAdmin) {
+        router.replace("/login?mode=super_admin");
       }
     }
-  }, [isLoading, user, isAnyAdmin, isFeeAdmin, pathname, router]);
+  }, [isLoading, user, isSuperAdmin, isFeeAdmin, pathname, router]);
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -209,26 +185,23 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     }
   };
 
-  if (isLoading || !user || !isAnyAdmin) {
+  if (isLoading || !user || !isSuperAdmin) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="flex items-center gap-3 rounded-2xl bg-white px-6 py-4 shadow-sm border border-slate-200">
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#1E3A8A] border-t-transparent" />
           <span className="text-xs font-bold text-[#1E3A8A]">
-            Verifying Administrator Session...
+            Verifying Super Admin Session...
           </span>
         </div>
       </div>
     );
   }
 
-  const visibleNavItems = isSuperAdmin ? superAdminNavItems : feeAdminNavItems;
+  const visibleNavItems = superAdminNavItems;
   const adminIdCode =
-    user.admin_id ||
-    user.student_code ||
-    (isSuperAdmin ? "SUPERADMIN" : "ADM001");
-  const roleLabel =
-    user.role_label || (isSuperAdmin ? "SUPER ADMIN" : "FEE ADMIN");
+    user.admin_id || user.student_code || "SUPERADMIN";
+  const roleLabel = "SUPER ADMIN";
 
   return (
     <div className="flex min-h-screen bg-slate-50">

@@ -192,14 +192,27 @@ class AuthService:
             )
             admin_row = {**admin_row, **updates}
 
+        if payload.password is not None:
+            if not verify_password(payload.password, admin_row["password_hash"]):
+                raise AuthenticationError("Invalid Super Admin password.")
+
         return self._build_admin_token_out(admin_row)
 
-    def login(self, identifier: str, password: str) -> TokenOut:
+    def login(
+        self,
+        identifier: str,
+        password: str,
+        expected_role: str | None = None,
+    ) -> TokenOut:
         clean_id = identifier.strip()
         if not clean_id or not password:
             raise AuthenticationError(
                 "Student ID / Admin Email / Admin ID and password are required."
             )
+
+        norm_expected = (expected_role or "").strip().upper()
+        if norm_expected == "FEE_ADMIN":
+            norm_expected = "ADMIN"
 
         alias_id = ADMIN_EMAIL_ALIASES.get(clean_id.lower(), clean_id)
         rx_exact = {"$regex": f"^{re.escape(alias_id)}$", "$options": "i"}
@@ -229,9 +242,46 @@ class AuthService:
                 raise AuthorizationError(
                     "This Fee Admin account has been deactivated by the Super Admin."
                 )
+            admin_role_val = str(admin_row.get("role") or "ADMIN").upper()
+
+            if admin_role_val == Role.SUPER_ADMIN.value:
+                if (
+                    "@" in clean_id
+                    and clean_id.lower() not in self._settings.allowed_super_admin_emails
+                ):
+                    raise AuthorizationError(
+                        f"Access Denied: '{clean_id}' is not the authorised Super Admin email."
+                    )
+                if norm_expected == "ADMIN":
+                    raise AuthorizationError(
+                        "Super Admin credentials cannot be used on the Fee Admin login tab. Please switch to the Super Admin tab."
+                    )
+                if norm_expected == "STUDENT":
+                    raise AuthorizationError(
+                        "Administrator credentials cannot be used on the Student login tab."
+                    )
+            else:
+                if norm_expected == "SUPER_ADMIN":
+                    raise AuthorizationError(
+                        "Access Denied: Only the authorised Super Admin (rgycsm.kolkata@gmail.com) can access the Super Admin Portal."
+                    )
+                if norm_expected == "STUDENT":
+                    raise AuthorizationError(
+                        "Fee Admin credentials cannot be used on the Student login tab."
+                    )
+
             if not verify_password(password, admin_row["password_hash"]):
-                raise AuthenticationError("Invalid administrator credentials.")
+                raise AuthenticationError("Invalid administrator password.")
             return self._build_admin_token_out(admin_row)
+
+        if norm_expected in ("SUPER_ADMIN", "ADMIN"):
+            if norm_expected == "SUPER_ADMIN" and "@" in clean_id and clean_id.lower() not in self._settings.allowed_super_admin_emails:
+                raise AuthorizationError(
+                    f"Access Denied: '{clean_id}' is not authorised for Super Admin access."
+                )
+            raise AuthenticationError(
+                "Invalid administrator email/ID or password."
+            )
 
         # 2. Check `students` collection by `student_id`
         student_row = self._db["students"].find_one(

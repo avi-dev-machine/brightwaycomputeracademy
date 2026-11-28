@@ -24,13 +24,11 @@ function LoginForm() {
   );
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [googleEmail, setGoogleEmail] = useState("rgycsm.kolkata@gmail.com");
-  const [googleName, setGoogleName] = useState("Avijnan Purkait");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { login, googleLogin } = useAuth();
+  const { login } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -41,16 +39,37 @@ function LoginForm() {
 
     if (modeParam === "super_admin") {
       setMode("super_admin");
+      setIdentifier("rgycsm.kolkata@gmail.com");
+      setPassword("");
     } else if (
+      modeParam === "fee_admin" ||
       modeParam === "admin" ||
-      (redirectParam && redirectParam.startsWith("/admin"))
+      (redirectParam && redirectParam.startsWith("/fee-admin"))
     ) {
       setMode("fee_admin");
+      setIdentifier("");
+      setPassword("");
+    } else if (redirectParam && redirectParam.startsWith("/admin")) {
+      setMode("super_admin");
+      setIdentifier("rgycsm.kolkata@gmail.com");
+      setPassword("");
     } else if (studentIdParam) {
       setMode("student");
       setIdentifier(studentIdParam.toUpperCase());
+      setPassword("");
     }
   }, [searchParams]);
+
+  const switchMode = (newMode: "student" | "fee_admin" | "super_admin") => {
+    setMode(newMode);
+    setError(null);
+    setPassword("");
+    if (newMode === "super_admin") {
+      setIdentifier("rgycsm.kolkata@gmail.com");
+    } else {
+      setIdentifier("");
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,76 +82,44 @@ function LoginForm() {
       setError(
         mode === "student"
           ? "Please enter both your Student ID and Passcode / Contact Number."
-          : "Please enter both Admin Email / Admin ID and Password."
+          : mode === "super_admin"
+          ? "Please enter both the authorised Super Admin Email and Password."
+          : "Please enter both your Fee Admin Email / Admin ID and Password."
       );
       return;
     }
 
+    const expectedRole =
+      mode === "super_admin"
+        ? "SUPER_ADMIN"
+        : mode === "fee_admin"
+        ? "ADMIN"
+        : "STUDENT";
+
     setIsSubmitting(true);
     try {
-      const user = await login({ identifier: cleanId, password: cleanSecret });
-      const redirectParam = searchParams.get("redirect");
-      const isAdmin = user.role === "SUPER_ADMIN" || user.role === "ADMIN";
+      const user = await login({
+        identifier: cleanId,
+        password: cleanSecret,
+        expected_role: expectedRole,
+      });
 
-      if (user.role === "ADMIN") {
+      if (user.role === "SUPER_ADMIN") {
         router.push("/admin");
         return;
       }
 
-      if (redirectParam && redirectParam.startsWith("/")) {
-        if (redirectParam.startsWith("/admin") && isAdmin) {
-          router.push(redirectParam);
-          return;
-        }
-        if (redirectParam.startsWith("/student") && user.role === "STUDENT") {
-          router.push(redirectParam);
-          return;
-        }
+      if (user.role === "ADMIN") {
+        router.push("/fee-admin");
+        return;
       }
 
-      if (isAdmin) {
-        router.push("/admin");
-      } else {
-        router.push("/student");
-      }
+      router.push("/student");
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError("Invalid credentials. Please verify your ID and password.");
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleGoogleSuperAdminLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    const cleanEmail = googleEmail.trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes("@")) {
-      setError("Please enter your Google account email address.");
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const user = await googleLogin({
-        email: cleanEmail,
-        name: googleName.trim() || "Avijnan Purkait",
-      });
-      if (user.role === "SUPER_ADMIN") {
-        router.push("/admin");
-      } else {
-        router.push("/admin/fees");
-      }
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError(
-          "Google OAuth verification failed. Only the authorised Super Admin Google email is permitted."
-        );
+        setError("Invalid credentials. Please verify your ID/Email and password.");
       }
     } finally {
       setIsSubmitting(false);
@@ -141,14 +128,11 @@ function LoginForm() {
 
   return (
     <div className="w-full max-w-md space-y-6">
-      {/* Three-Mode Switcher Tabs: Student | Fee Admin | Super Admin (Google) */}
+      {/* Three-Mode Switcher Tabs: Student | Fee Admin | Super Admin */}
       <div className="grid grid-cols-3 rounded-xl bg-slate-100 p-1 border border-slate-200 gap-1">
         <button
           type="button"
-          onClick={() => {
-            setMode("student");
-            setError(null);
-          }}
+          onClick={() => switchMode("student")}
           className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-[11px] font-extrabold transition-all cursor-pointer ${
             mode === "student"
               ? "bg-[#1E3A8A] text-white shadow-xs"
@@ -161,10 +145,7 @@ function LoginForm() {
 
         <button
           type="button"
-          onClick={() => {
-            setMode("fee_admin");
-            setError(null);
-          }}
+          onClick={() => switchMode("fee_admin")}
           className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-[11px] font-extrabold transition-all cursor-pointer ${
             mode === "fee_admin"
               ? "bg-[#1E3A8A] text-white shadow-xs"
@@ -177,10 +158,7 @@ function LoginForm() {
 
         <button
           type="button"
-          onClick={() => {
-            setMode("super_admin");
-            setError(null);
-          }}
+          onClick={() => switchMode("super_admin")}
           className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-[11px] font-extrabold transition-all cursor-pointer ${
             mode === "super_admin"
               ? "bg-[#1E3A8A] text-white shadow-xs"
@@ -197,15 +175,15 @@ function LoginForm() {
           {mode === "student"
             ? "Student Portal Sign In"
             : mode === "fee_admin"
-            ? "Fee Admin Portal Sign In"
-            : "Super Admin Google Sign In"}
+            ? "Fee Admin Workspace Sign In"
+            : "Super Admin Portal Sign In"}
         </h1>
         <p className="mt-1.5 text-xs text-slate-600">
           {mode === "student"
             ? "Sign in with your unique Student ID and Passcode (or registered Contact Number)."
             : mode === "fee_admin"
-            ? "Sign in with your assigned Fee Admin Email Address or Admin ID (e.g. ADM001) and password."
-            : "Restricted strictly to the single authorised Super Admin Google account configured in SUPER_ADMIN_EMAIL."}
+            ? "Sign in with your assigned Fee Admin Email or Admin ID (e.g. ADM001) and password to open the restricted Fee Admin Workspace (/fee-admin)."
+            : "Restricted strictly to the authorised Super Admin email (rgycsm.kolkata@gmail.com) and password."}
         </p>
       </div>
 
@@ -216,223 +194,165 @@ function LoginForm() {
         </div>
       )}
 
-      {mode === "super_admin" ? (
-        <form
-          onSubmit={handleGoogleSuperAdminLogin}
-          className="space-y-4"
-          noValidate
-        >
-          <div>
-            <label
-              htmlFor="google_email"
-              className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
-            >
-              Authorised Google Account Email *
-            </label>
-            <div className="relative">
-              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <div>
+          <label
+            htmlFor="identifier"
+            className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
+          >
+            {mode === "student"
+              ? "Student ID *"
+              : mode === "fee_admin"
+              ? "Fee Admin Email or Admin ID *"
+              : "Authorised Super Admin Email *"}
+          </label>
+          <div className="relative">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+              {mode === "super_admin" ? (
                 <Mail className="h-4 w-4" />
-              </div>
-              <input
-                id="google_email"
-                type="email"
-                required
-                value={googleEmail}
-                onChange={(e) => setGoogleEmail(e.target.value)}
-                placeholder="rgycsm.kolkata@gmail.com"
-                disabled={isSubmitting}
-                className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 py-3 text-sm font-medium text-slate-900 focus:border-[#2563EB] focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/20"
-              />
+              ) : (
+                <IdCard className="h-4 w-4" />
+              )}
             </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="google_name"
-              className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
-            >
-              Super Admin Full Name (Printed on Invoices)
-            </label>
             <input
-              id="google_name"
-              type="text"
-              value={googleName}
-              onChange={(e) => setGoogleName(e.target.value)}
-              placeholder="Avijnan Purkait"
+              id="identifier"
+              type={mode === "super_admin" ? "email" : "text"}
+              required
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              placeholder={
+                mode === "student"
+                  ? "e.g. RG240017 or BW240038"
+                  : mode === "fee_admin"
+                  ? "e.g. feeadmin@brightway.edu.in or ADM001"
+                  : "rgycsm.kolkata@gmail.com"
+              }
               disabled={isSubmitting}
-              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 focus:border-[#2563EB] focus:outline-hidden"
+              className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-[#2563EB] focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/20"
             />
           </div>
+        </div>
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border-2 border-[#1E3A8A] bg-white hover:bg-blue-50 disabled:opacity-60 px-5 py-3.5 text-sm font-extrabold text-[#1E3A8A] shadow-sm transition-colors cursor-pointer"
+        <div>
+          <label
+            htmlFor="password"
+            className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
           >
-            <svg className="h-5 w-5" viewBox="0 0 24 24">
-              <path
-                fill="#4285F4"
-                d="M23.745 12.27c0-.74-.06-1.46-.19-2.17H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.07Z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-              />
-            </svg>
-            <span>
-              {isSubmitting
-                ? "Verifying Google Identity..."
-                : "Continue with Google (Super Admin)"}
-            </span>
-          </button>
+            {mode === "student"
+              ? "Passcode or Contact Number *"
+              : mode === "fee_admin"
+              ? "Fee Admin Password *"
+              : "Super Admin Password *"}
+          </label>
+          <div className="relative">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+              <Lock className="h-4 w-4" />
+            </div>
+            <input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={
+                mode === "student"
+                  ? "e.g. AGN0017 or 10-digit mobile number"
+                  : mode === "fee_admin"
+                  ? "Enter your Fee Admin password"
+                  : "Enter your Super Admin password"
+              }
+              disabled={isSubmitting}
+              className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-10 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-[#2563EB] focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/20"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-600"
+              aria-label="Toggle password visibility"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </div>
 
-          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-slate-700 space-y-1">
-            <p className="font-bold text-slate-900">
-              Google OAuth Allowlist Protection
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] disabled:opacity-60 px-5 py-3.5 text-sm font-extrabold text-white shadow-md shadow-blue-900/20 transition-colors cursor-pointer"
+        >
+          {mode === "super_admin" ? (
+            <ShieldCheck className="h-4 w-4 text-[#FBBF24]" />
+          ) : (
+            <KeyRound className="h-4 w-4 text-[#FBBF24]" />
+          )}
+          <span>
+            {isSubmitting
+              ? "Verifying Credentials..."
+              : mode === "student"
+              ? "Sign In to Student Dashboard"
+              : mode === "fee_admin"
+              ? "Sign In to Fee Admin Workspace (/fee-admin)"
+              : "Sign In to Super Admin Dashboard (/admin)"}
+          </span>
+        </button>
+
+        {mode === "student" ? (
+          <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-xs text-slate-700 space-y-2">
+            <p className="font-bold text-[#1E3A8A]">Student Login Format:</p>
+            <ul className="list-disc pl-4 space-y-1 text-slate-600">
+              <li>
+                <span className="font-semibold text-slate-800">
+                  Student ID:
+                </span>{" "}
+                Your registration code (e.g.{" "}
+                <code className="font-mono font-bold text-[#1E3A8A]">
+                  RG240017
+                </code>
+                ).
+              </li>
+              <li>
+                <span className="font-semibold text-slate-800">Passcode:</span>{" "}
+                First 3 letters of your Name + Last 4 digits of your Student ID
+                (e.g.{" "}
+                <code className="font-mono font-bold text-[#1E3A8A]">
+                  AGN0017
+                </code>
+                ) or your registered 10-digit Contact Number.
+              </li>
+            </ul>
+          </div>
+        ) : mode === "fee_admin" ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-slate-700 space-y-1.5">
+            <p className="font-bold text-amber-950">
+              Restricted Fee Admin Workspace (/fee-admin)
             </p>
             <p className="text-slate-600">
-              Only the authorised Google email configured in{" "}
+              Sign in with your assigned Fee Admin Email (e.g.{" "}
+              <code className="font-mono font-bold text-slate-900">
+                feeadmin@brightway.edu.in
+              </code>
+              ) or Admin ID (<code className="font-mono font-bold text-slate-900">ADM001</code>) and password. Opens the dedicated Fee Admin Workspace exclusively for student fee collection, invoices, and reminders.
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-slate-700 space-y-1">
+            <p className="font-bold text-[#1E3A8A]">
+              Super Admin Password &amp; Email Allowlist Protection
+            </p>
+            <p className="text-slate-600">
+              Only the authorised Super Admin email configured in{" "}
               <code className="font-mono font-bold text-[#1E3A8A]">
                 SUPER_ADMIN_EMAIL
               </code>{" "}
-              (<code className="font-mono font-bold">rgycsm.kolkata@gmail.com</code>) is granted Super Admin access. Any other Google email is denied on the backend.
+              (<code className="font-mono font-bold">rgycsm.kolkata@gmail.com</code>) with the verified Super Admin password can access the Super Admin Dashboard (<code className="font-mono">/admin</code>).
             </p>
           </div>
-        </form>
-      ) : (
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <div>
-            <label
-              htmlFor="identifier"
-              className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
-            >
-              {mode === "student"
-                ? "Student ID"
-                : "Fee Admin Email or Admin ID"}
-            </label>
-            <div className="relative">
-              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-                <IdCard className="h-4 w-4" />
-              </div>
-              <input
-                id="identifier"
-                type="text"
-                required
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder={
-                  mode === "student"
-                    ? "e.g. RG240017 or BW240038"
-                    : "e.g. feeadmin@brightway.edu.in or ADM001"
-                }
-                disabled={isSubmitting}
-                className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-[#2563EB] focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/20"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="password"
-              className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
-            >
-              {mode === "student"
-                ? "Passcode or Contact Number"
-                : "Administrator Password"}
-            </label>
-            <div className="relative">
-              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-                <Lock className="h-4 w-4" />
-              </div>
-              <input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={
-                  mode === "student"
-                    ? "e.g. AGN0017 or 10-digit mobile number"
-                    : "Enter administrator password"
-                }
-                disabled={isSubmitting}
-                className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-10 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-[#2563EB] focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/20"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-600"
-                aria-label="Toggle password visibility"
-              >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2563EB] hover:bg-[#1E3A8A] disabled:opacity-60 px-5 py-3.5 text-sm font-extrabold text-white shadow-md shadow-blue-600/20 transition-colors cursor-pointer"
-          >
-            <KeyRound className="h-4 w-4 text-[#FBBF24]" />
-            <span>
-              {isSubmitting
-                ? "Verifying Credentials..."
-                : mode === "student"
-                ? "Sign In to Student Dashboard"
-                : "Sign In to Fee Admin Portal"}
-            </span>
-          </button>
-
-          {mode === "student" ? (
-            <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-xs text-slate-700 space-y-2">
-              <p className="font-bold text-[#1E3A8A]">Student Login Format:</p>
-              <ul className="list-disc pl-4 space-y-1 text-slate-600">
-                <li>
-                  <span className="font-semibold text-slate-800">
-                    Student ID:
-                  </span>{" "}
-                  Your registration code (e.g.{" "}
-                  <code className="font-mono font-bold text-[#1E3A8A]">
-                    RG240017
-                  </code>
-                  ).
-                </li>
-                <li>
-                  <span className="font-semibold text-slate-800">Passcode:</span>{" "}
-                  First 3 letters of your Name + Last 4 digits of your Student ID
-                  (e.g.{" "}
-                  <code className="font-mono font-bold text-[#1E3A8A]">
-                    AGN0017
-                  </code>
-                  ) or your registered 10-digit Contact Number.
-                </li>
-              </ul>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-xs text-slate-700 space-y-1.5">
-              <p className="font-bold text-[#1E3A8A]">
-                Fee Admin Login (Created by Super Admin)
-              </p>
-              <p className="text-slate-600">
-                Sign in with your assigned Email (<code className="font-mono font-bold">feeadmin@brightway.edu.in</code>) or Admin ID (<code className="font-mono font-bold">ADM001</code> / <code className="font-mono font-bold">FEESADMIN</code>). You can change your initial password from the sidebar once signed in.
-              </p>
-            </div>
-          )}
-        </form>
-      )}
+        )}
+      </form>
     </div>
   );
 }
@@ -462,7 +382,7 @@ export default function LoginPage() {
             BRIGHTWAY COMPUTER EDUCATION — Digital Student &amp; Fee Portal.
           </h2>
           <p className="text-blue-100 text-sm leading-relaxed">
-            Complete Admin, Generalized Bill Generation (A00001–A99999 &amp; B0001+), Automated WhatsApp Receipts, Monthly Absence Management, and Student Self-Service Portal.
+            Role-separated Super Admin Dashboard (<code className="font-mono text-white">/admin</code>) &amp; Restricted Fee Admin Workspace (<code className="font-mono text-white">/fee-admin</code>), Generalized Bill Generation (A00001–A99999 &amp; B0001+), Automated WhatsApp Receipts, and Student Self-Service Portal.
           </p>
         </div>
 
