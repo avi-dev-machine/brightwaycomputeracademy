@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     public_app_url: str = "https://brightwaycomputeracademy.vercel.app"
     app_version: str = "2.0.0"
     log_level: str = "INFO"
-    cors_origins: str = "https://brightwaycomputeracademy.vercel.app,http://localhost:3000,http://127.0.0.1:3000"
+    cors_origins: str = "https://www.brightwayedu.in,https://brightwayedu.in,https://brightwaycomputeracademy.vercel.app,http://localhost:3000,http://127.0.0.1:3000"
     expose_api_docs: bool | None = None
     timezone: str = "Asia/Kolkata"
 
@@ -104,6 +104,13 @@ class Settings(BaseSettings):
             for origin in self.cors_origins.split(",")
             if origin.strip()
         ]
+        for default_domain in (
+            "https://www.brightwayedu.in",
+            "https://brightwayedu.in",
+            "https://brightwaycomputeracademy.vercel.app",
+        ):
+            if default_domain not in origins:
+                origins.append(default_domain)
         return origins or ["http://localhost:3000", "http://127.0.0.1:3000"]
 
     @property
