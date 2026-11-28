@@ -8,183 +8,262 @@ import { PublicFooter } from "@/components/layout/public-footer";
 import {
   MapPin,
   Clock,
-  Award,
-  ExternalLink,
+  ArrowUpRight,
   Navigation,
-  GraduationCap,
+  Phone,
   BookOpen,
 } from "lucide-react";
 
 export default function ContactPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="bw-shell flex min-h-screen flex-col font-sans">
       <PublicHeader />
 
       <main className="flex-1">
-        <section className="bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] text-white py-14">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 text-center space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F59E0B] text-slate-950 px-3.5 py-1 text-xs font-extrabold uppercase">
-              <MapPin className="h-3.5 w-3.5" />
-              Verified Google Maps Location
-            </span>
-            <h1 className="font-display text-3xl sm:text-4xl font-black">
-              BRIGHTWAY COMPUTER EDUCATION — Campus Location
+        <section className="bw-hairline-b py-14 sm:py-16">
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-3">
+            <p
+              className="font-mono text-xs uppercase tracking-wider"
+              style={{ color: "var(--bw-text-muted)" }}
+            >
+              CAMPUS DIRECTORY · KOLKATA 700107
+            </p>
+            <h1
+              className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em]"
+              style={{ color: "var(--bw-text)" }}
+            >
+              Campus Location &amp; Laboratory Hours
             </h1>
-            <p className="text-sm text-blue-100 max-w-2xl mx-auto">
-              Visit our campus for RGYCSM course admissions, practical lab timings, certificate distribution, and student portal support.
+            <p
+              className="text-sm max-w-2xl leading-relaxed"
+              style={{ color: "var(--bw-text-secondary)" }}
+            >
+              Visit our Rajdanga Gold Park campus for RGYCSM course admissions,
+              practical laboratory sessions, certificate distribution, and
+              student portal assistance.
             </p>
           </div>
         </section>
 
-        <section className="py-12">
+        <section className="py-12 sm:py-16">
           <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
               {/* Left Column: Details */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-xs flex flex-col justify-between space-y-6">
-                <div className="space-y-5">
+              <div className="bw-card rounded-xl p-7 flex flex-col justify-between space-y-6">
+                <div className="space-y-6">
                   <div>
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#2563EB]">
-                      Official Study Centre
+                    <span
+                      className="font-mono text-xs uppercase tracking-wider"
+                      style={{ color: "var(--bw-accent)" }}
+                    >
+                      Authorized Study Centre WB-631
                     </span>
-                    <h2 className="text-2xl font-black text-[#1E3A8A] mt-0.5">
-                      BRIGHTWAY COMPUTER EDUCATION
+                    <h2
+                      className="text-xl sm:text-2xl font-semibold mt-1"
+                      style={{ color: "var(--bw-text)" }}
+                    >
+                      Brightway Computer Education
                     </h2>
                   </div>
 
                   <div className="flex items-start gap-3.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#1E3A8A]">
-                      <MapPin className="h-5 w-5" />
+                    <div
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                      style={{
+                        backgroundColor: "var(--bw-accent-subtle)",
+                        color: "var(--bw-accent)",
+                      }}
+                    >
+                      <MapPin className="h-4 w-4" />
                     </div>
                     <div>
-                      <p className="text-xs font-extrabold text-slate-900 uppercase">
-                        Google Maps Pin
+                      <p
+                        className="text-xs font-semibold"
+                        style={{ color: "var(--bw-text)" }}
+                      >
+                        Campus Address
                       </p>
-                      <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                        Click below to open exact turn-by-turn directions to BRIGHTWAY COMPUTER EDUCATION on Google Maps.
+                      <p
+                        className="text-xs mt-0.5 leading-relaxed"
+                        style={{ color: "var(--bw-text-secondary)" }}
+                      >
+                        18, Rajdanga Gold Park, Kolkata – 700 107
                       </p>
                       <a
                         href={GOOGLE_MAPS_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-2 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#2563EB] hover:text-[#1E3A8A] underline underline-offset-4"
+                        className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                        style={{ color: "var(--bw-accent)" }}
                       >
-                        <span>{GOOGLE_MAPS_URL}</span>
-                        <ExternalLink className="h-3 w-3" />
+                        <span>Open in Google Maps</span>
+                        <ArrowUpRight className="h-3 w-3" />
                       </a>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-3.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-[#F59E0B]">
-                      <Award className="h-5 w-5" />
+                    <div
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                      style={{
+                        backgroundColor: "var(--bw-accent-subtle)",
+                        color: "var(--bw-accent)",
+                      }}
+                    >
+                      <Phone className="h-4 w-4" />
                     </div>
                     <div>
-                      <p className="text-xs font-extrabold text-slate-900 uppercase">
-                        Course Affiliation
-                      </p>
-                      <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                        Affiliated with{" "}
-                        <strong>
-                          Rajiv Gandhi Youth Computer Saksharta Mission (RGYCSM)
-                        </strong>
-                      </p>
-                      <a
-                        href={RGYCSM_COURSES_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1E3A8A] hover:text-[#2563EB] underline underline-offset-4"
+                      <p
+                        className="text-xs font-semibold"
+                        style={{ color: "var(--bw-text)" }}
                       >
-                        <span>{RGYCSM_COURSES_URL}</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
+                        Admissions &amp; Desk Contact
+                      </p>
+                      <p
+                        className="text-xs font-mono mt-0.5"
+                        style={{ color: "var(--bw-text-secondary)" }}
+                      >
+                        +91 8013554924
+                      </p>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-3.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                      <Clock className="h-5 w-5" />
+                    <div
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                      style={{
+                        backgroundColor: "var(--bw-accent-subtle)",
+                        color: "var(--bw-accent)",
+                      }}
+                    >
+                      <Clock className="h-4 w-4" />
                     </div>
                     <div>
-                      <p className="text-xs font-extrabold text-slate-900 uppercase">
-                        Laboratory &amp; Office Hours
+                      <p
+                        className="text-xs font-semibold"
+                        style={{ color: "var(--bw-text)" }}
+                      >
+                        Laboratory &amp; Office Schedule
                       </p>
-                      <p className="text-xs text-slate-600 mt-0.5">
-                        Monday – Saturday: Morning &amp; Evening Practical Batches
+                      <p
+                        className="text-xs mt-0.5"
+                        style={{ color: "var(--bw-text-secondary)" }}
+                      >
+                        Monday – Saturday · Morning &amp; Evening Practical
+                        Batches
                       </p>
                     </div>
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 flex flex-wrap gap-3">
+                <div
+                  className="pt-5 flex flex-wrap gap-3"
+                  style={{ borderTop: "1px solid var(--bw-border)" }}
+                >
                   <a
                     href={GOOGLE_MAPS_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white px-5 py-3 text-xs font-extrabold shadow-sm transition-colors"
+                    className="inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-xs font-medium text-white"
+                    style={{ backgroundColor: "var(--bw-accent)" }}
                   >
-                    <Navigation className="h-4 w-4 text-[#FBBF24]" />
-                    <span>Open in Google Maps</span>
+                    <Navigation className="h-3.5 w-3.5" />
+                    <span>Launch Google Maps</span>
                   </a>
                   <Link
-                    href="/login"
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-slate-950 px-5 py-3 text-xs font-extrabold shadow-sm transition-colors"
+                    href="/admissions"
+                    className="bw-card inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-xs font-medium"
+                    style={{ color: "var(--bw-text)" }}
                   >
-                    <GraduationCap className="h-4 w-4" />
-                    <span>Student Portal Login</span>
+                    <span>Online Admission Form</span>
                   </Link>
                 </div>
               </div>
 
-              {/* Right Column: Interactive Map Launch Card */}
-              <div className="rounded-2xl bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#2563EB] text-white p-8 shadow-xl flex flex-col justify-between">
-                <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-[#FBBF24]/40 px-3.5 py-1 text-xs font-extrabold text-[#FBBF24]">
-                    <MapPin className="h-3.5 w-3.5" />
-                    <span>Direct Navigation</span>
-                  </div>
-                  <h3 className="font-display text-2xl font-black">
-                    Find BRIGHTWAY COMPUTER EDUCATION on Google Maps
+              {/* Right Column: Direct Navigation Card */}
+              <div className="bw-card rounded-xl p-7 flex flex-col justify-between space-y-6">
+                <div className="space-y-3">
+                  <span
+                    className="font-mono text-xs uppercase tracking-wider"
+                    style={{ color: "var(--bw-text-muted)" }}
+                  >
+                    GEOLOCATION &amp; TRANSIT
+                  </span>
+                  <h3
+                    className="text-xl font-semibold"
+                    style={{ color: "var(--bw-text)" }}
+                  >
+                    Direct Navigation to Campus
                   </h3>
-                  <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">
-                    Use our official Google Maps link to view the campus location, street view, landmarks, and real-time transit directions directly on your phone or browser.
+                  <p
+                    className="text-xs sm:text-sm leading-relaxed"
+                    style={{ color: "var(--bw-text-secondary)" }}
+                  >
+                    Use our verified Google Maps pin for turn-by-turn directions
+                    to 18, Rajdanga Gold Park, Kolkata – 700 107.
                   </p>
                 </div>
 
-                <div className="my-6 rounded-2xl bg-white/10 border border-white/15 p-6 text-center space-y-4">
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F59E0B] text-slate-950 shadow-lg">
-                    <MapPin className="h-7 w-7" />
+                <div
+                  className="rounded-xl p-6 text-center space-y-4"
+                  style={{
+                    backgroundColor: "var(--bw-elevated)",
+                    border: "1px solid var(--bw-border)",
+                  }}
+                >
+                  <div
+                    className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg"
+                    style={{
+                      backgroundColor: "var(--bw-accent-subtle)",
+                      color: "var(--bw-accent)",
+                    }}
+                  >
+                    <MapPin className="h-6 w-6" />
                   </div>
                   <div>
-                    <p className="font-extrabold text-base text-white">
-                      BRIGHTWAY COMPUTER EDUCATION
+                    <p
+                      className="font-semibold text-sm"
+                      style={{ color: "var(--bw-text)" }}
+                    >
+                      Brightway Computer Education
                     </p>
-                    <p className="text-xs text-blue-200 mt-0.5">
-                      RGYCSM Authorized Computer Training Centre
+                    <p
+                      className="text-xs mt-0.5"
+                      style={{ color: "var(--bw-text-secondary)" }}
+                    >
+                      18, Rajdanga Gold Park, Kolkata – 700 107
                     </p>
                   </div>
                   <a
                     href={GOOGLE_MAPS_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 w-full rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-slate-950 font-black py-3.5 px-6 text-xs sm:text-sm shadow-lg transition-transform hover:-translate-y-0.5"
+                    className="inline-flex items-center justify-center gap-2 w-full rounded-md py-3 px-5 text-xs font-medium text-white transition-opacity hover:opacity-90"
+                    style={{ backgroundColor: "var(--bw-accent)" }}
                   >
-                    <Navigation className="h-4 w-4" />
-                    <span>Launch Google Maps Directions</span>
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    <Navigation className="h-3.5 w-3.5" />
+                    <span>Open Directions in Google Maps</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
                   </a>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-blue-200 pt-2 border-t border-white/10">
+                <div
+                  className="flex items-center justify-between text-xs pt-3"
+                  style={{
+                    borderTop: "1px solid var(--bw-border)",
+                    color: "var(--bw-text-muted)",
+                  }}
+                >
                   <a
                     href={RGYCSM_COURSES_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 hover:text-[#FBBF24]"
+                    className="inline-flex items-center gap-1.5 hover:underline"
                   >
-                    <BookOpen className="h-3.5 w-3.5 text-[#FBBF24]" />
-                    <span>RGYCSM Courses (rgycsm.org)</span>
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>RGYCSM Registry (rgycsm.org)</span>
                   </a>
-                  <span>ISO 9001:2015 Certified</span>
+                  <span className="font-mono">ISO 9001:2015</span>
                 </div>
               </div>
             </div>

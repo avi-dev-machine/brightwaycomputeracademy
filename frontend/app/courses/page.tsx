@@ -3,14 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  Award,
-  BookOpen,
   CheckCircle2,
   Clock,
-  ExternalLink,
+  ArrowUpRight,
   Search,
-  ArrowRight,
   MapPin,
+  FileText,
 } from "lucide-react";
 import {
   PublicHeader,
@@ -35,24 +33,34 @@ export default function CoursesPage() {
   });
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="bw-shell flex min-h-screen flex-col font-sans">
       <PublicHeader />
 
       <main className="flex-1">
-        {/* Page Hero */}
-        <section className="bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] text-white py-14">
+        {/* Page Header */}
+        <section className="bw-hairline-b py-14 sm:py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
               <div className="space-y-3 max-w-3xl">
-                <div className="inline-flex items-center gap-2 rounded-full bg-[#F59E0B] text-slate-950 px-3.5 py-1 text-xs font-extrabold uppercase">
-                  <Award className="h-3.5 w-3.5" />
-                  <span>Affiliated with RGYCSM (rgycsm.org/courses)</span>
-                </div>
-                <h1 className="font-display text-3xl sm:text-4xl font-black">
-                  BRIGHTWAY COMPUTER EDUCATION — Course Directory
+                <p
+                  className="font-mono text-xs uppercase tracking-wider"
+                  style={{ color: "var(--bw-text-muted)" }}
+                >
+                  ACADEMIC CURRICULUM · RGYCSM AFFILIATED (WB-631)
+                </p>
+                <h1
+                  className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em]"
+                  style={{ color: "var(--bw-text)" }}
+                >
+                  Academic Programs &amp; Technical Syllabi
                 </h1>
-                <p className="text-sm text-blue-100 leading-relaxed">
-                  Explore our RGYCSM-affiliated Advance Diplomas, Accounting &amp; Desktop Publishing programs, Certificate courses, and Class IV–XII Computer Science coaching.
+                <p
+                  className="text-sm leading-relaxed"
+                  style={{ color: "var(--bw-text-secondary)" }}
+                >
+                  Explore our RGYCSM-affiliated Advance Diplomas, Computerized
+                  Accounting &amp; Desktop Publishing programs, Foundation
+                  Certificates, and Class IV–XII Computer Science instruction.
                 </p>
               </div>
 
@@ -61,19 +69,20 @@ export default function CoursesPage() {
                   href={RGYCSM_COURSES_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-slate-950 font-extrabold px-5 py-3 text-xs shadow-lg transition-colors"
+                  className="inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-xs font-medium text-white transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: "var(--bw-accent)" }}
                 >
-                  <BookOpen className="h-4 w-4" />
-                  <span>Official RGYCSM Course Catalog</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Official RGYCSM Course Registry</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </a>
                 <a
                   href={GOOGLE_MAPS_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold px-4 py-3 text-xs transition-colors"
+                  className="bw-card inline-flex items-center gap-1.5 rounded-md px-4 py-2.5 text-xs font-medium"
+                  style={{ color: "var(--bw-text)" }}
                 >
-                  <MapPin className="h-4 w-4 text-[#FBBF24]" />
+                  <MapPin className="h-3.5 w-3.5" />
                   <span>Campus Location</span>
                 </a>
               </div>
@@ -81,91 +90,142 @@ export default function CoursesPage() {
           </div>
         </section>
 
-        <section className="py-12">
+        <section className="py-12 sm:py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
             {/* Search Filter */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+            <div className="bw-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl">
               <div className="relative flex-1 max-w-md">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Search
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4"
+                  style={{ color: "var(--bw-text-muted)" }}
+                />
                 <input
                   type="text"
-                  placeholder="Search ADOAP, DCAE, DDTP, Tally, Photoshop, Python..."
+                  placeholder="Filter by code or topic (ADOAP, DCAE, DDTP, Tally, Photoshop, Python)..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 pl-10 pr-4 py-2.5 text-xs font-medium focus:border-[#2563EB] focus:outline-hidden"
+                  className="w-full rounded-md pl-10 pr-4 py-2 text-xs font-medium focus:outline-none"
+                  style={{
+                    backgroundColor: "var(--bw-bg)",
+                    border: "1px solid var(--bw-border)",
+                    color: "var(--bw-text)",
+                  }}
                 />
               </div>
-              <div className="text-xs text-slate-600 font-medium">
-                Showing <strong>{filtered.length}</strong> RGYCSM &amp; Academic Programs
+              <div
+                className="text-xs font-mono"
+                style={{ color: "var(--bw-text-secondary)" }}
+              >
+                SHOWING {filtered.length} PROGRAMS
               </div>
             </div>
 
-            {/* Course Cards */}
+            {/* Course Cards (Course fee values removed per earlier requirement) */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {filtered.map((item) => (
                 <div
                   key={item.code}
-                  className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                  className="bw-card rounded-xl p-6 sm:p-7 flex flex-col justify-between space-y-6"
                 >
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-lg bg-[#1E3A8A] text-[#FBBF24] px-3 py-1 text-xs font-black">
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="rounded px-2.5 py-1 font-mono text-xs font-semibold text-white"
+                          style={{ backgroundColor: "var(--bw-accent)" }}
+                        >
                           {item.code}
                         </span>
-                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                        <span
+                          className="font-mono text-[11px] uppercase tracking-wider"
+                          style={{ color: "var(--bw-text-muted)" }}
+                        >
                           {item.category}
                         </span>
                       </div>
                     </div>
 
-                    <h2 className="text-xl font-extrabold text-slate-900 mb-2">
+                    <h2
+                      className="text-lg sm:text-xl font-semibold"
+                      style={{ color: "var(--bw-text)" }}
+                    >
                       {item.title}
                     </h2>
-                    <p className="text-xs text-slate-600 leading-relaxed mb-4">
+                    <p
+                      className="text-xs sm:text-sm leading-relaxed"
+                      style={{ color: "var(--bw-text-secondary)" }}
+                    >
                       {item.description}
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-700 font-semibold mb-4 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-100">
+                    <div
+                      className="flex flex-wrap items-center gap-4 text-xs px-3.5 py-2.5 rounded-lg"
+                      style={{
+                        backgroundColor: "var(--bw-elevated)",
+                        border: "1px solid var(--bw-border)",
+                        color: "var(--bw-text-secondary)",
+                      }}
+                    >
                       <span className="inline-flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-[#F59E0B]" />
-                        Duration: <strong>{item.duration}</strong>
+                        <Clock
+                          className="h-3.5 w-3.5"
+                          style={{ color: "var(--bw-accent)" }}
+                        />
+                        Duration:{" "}
+                        <strong style={{ color: "var(--bw-text)" }}>
+                          {item.duration}
+                        </strong>
                       </span>
-                      <span>•</span>
+                      <span>·</span>
                       <span>
-                        Eligibility: <strong>{item.eligibility}</strong>
+                        Eligibility:{" "}
+                        <strong style={{ color: "var(--bw-text)" }}>
+                          {item.eligibility}
+                        </strong>
                       </span>
                     </div>
 
-                    <div className="space-y-2 pt-3 border-t border-slate-100">
+                    <div
+                      className="space-y-2 pt-3"
+                      style={{ borderTop: "1px solid var(--bw-border)" }}
+                    >
                       {item.highlights.map((h) => (
                         <div
                           key={h}
-                          className="flex items-start gap-2 text-xs text-slate-700 font-medium"
+                          className="flex items-start gap-2.5 text-xs"
+                          style={{ color: "var(--bw-text-secondary)" }}
                         >
-                          <CheckCircle2 className="h-4 w-4 text-[#2563EB] shrink-0 mt-0.5" />
+                          <CheckCircle2
+                            className="h-4 w-4 shrink-0 mt-0.5"
+                            style={{ color: "var(--bw-accent)" }}
+                          />
                           <span>{h}</span>
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <a
-                      href={RGYCSM_COURSES_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#1E3A8A] hover:underline"
+                  <div
+                    className="pt-4 flex flex-wrap items-center justify-between gap-3"
+                    style={{ borderTop: "1px solid var(--bw-border)" }}
+                  >
+                    <Link
+                      href={`/admissions?course=${encodeURIComponent(
+                        item.code
+                      )}`}
+                      className="inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-medium text-white transition-opacity hover:opacity-90"
+                      style={{ backgroundColor: "var(--bw-accent)" }}
                     >
-                      <span>Official RGYCSM Syllabus</span>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
+                      <FileText className="h-3.5 w-3.5" />
+                      <span>Online Admission Form</span>
+                    </Link>
                     <Link
                       href="/login"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white px-4 py-2 text-xs font-extrabold transition-colors"
+                      className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                      style={{ color: "var(--bw-text)" }}
                     >
-                      <span>Student Portal Login</span>
-                      <ArrowRight className="h-3.5 w-3.5 text-[#FBBF24]" />
+                      <span>Enrolled Student Login</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
                 </div>
