@@ -1,5 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+import {
+  Geist,
+  Geist_Mono,
+  Instrument_Serif,
+  Bricolage_Grotesque,
+} from "next/font/google";
 import { Providers } from "@/providers";
 import "./globals.css";
 
@@ -23,17 +28,24 @@ const instrumentSerif = Instrument_Serif({
   style: ["normal", "italic"],
 });
 
+/** Variable display font (wght, wdth, opsz) for macOS/iOS proximity headline. */
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
+  subsets: ["latin"],
+  axes: ["wdth", "opsz"],
+});
+
 export const metadata: Metadata = {
   title: {
-    template: "%s | Brightway Computer Academy",
-    default: "Brightway Computer Academy",
+    template: "%s | Brightway Computer Education",
+    default: "Brightway Computer Education — RGYCSM Affiliated Computer Academy",
   },
   description:
-    "Computer courses with practical lab hours, recognised certificates, and a student portal for fees, receipts and attendance.",
+    "Authorized RGYCSM computer training centre (WB-631) in Kolkata. Practical lab courses in ADOAP, DCAE, DDTP, RCIT, Python & Class IV–XII Computer Science, with an online student portal and Razorpay fee desk.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#0b0c1f",
 };
 
 export default function RootLayout({
@@ -44,7 +56,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} ${bricolage.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-white text-ink font-sans">
         <Providers>{children}</Providers>

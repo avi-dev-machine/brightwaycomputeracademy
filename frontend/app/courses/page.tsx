@@ -18,7 +18,7 @@ import {
   RGYCSM_COURSES_URL,
 } from "@/components/layout/public-header";
 import { PublicFooter } from "@/components/layout/public-footer";
-import { rgycsmCourses } from "../page";
+import { ACADEMY_COURSES as rgycsmCourses } from "@/content/site";
 
 export default function CoursesPage() {
   const [searchTerm, setSearchTerm] = useState("");
