@@ -109,12 +109,14 @@ export default function CoursesPage() {
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                      <span className="rounded-lg bg-[#1E3A8A] text-[#FBBF24] px-3 py-1 text-xs font-black">
-                        {item.code}
-                      </span>
-                      <span className="rounded-full bg-blue-50 text-[#1E3A8A] border border-blue-200 px-3 py-1 text-xs font-extrabold">
-                        {item.monthlyFee}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-lg bg-[#1E3A8A] text-[#FBBF24] px-3 py-1 text-xs font-black">
+                          {item.code}
+                        </span>
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                          {item.category}
+                        </span>
+                      </div>
                     </div>
 
                     <h2 className="text-xl font-extrabold text-slate-900 mb-2">

@@ -222,7 +222,7 @@ function LoginForm() {
               onChange={(e) => setIdentifier(e.target.value)}
               placeholder={
                 mode === "student"
-                  ? "e.g. RG240017 or BW240038"
+                  ? "e.g. RG24XXXX or BW24XXXX"
                   : mode === "fee_admin"
                   ? "e.g. feeadmin@brightway.edu.in or ADM001"
                   : "rgycsm.kolkata@gmail.com"
@@ -256,7 +256,7 @@ function LoginForm() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder={
                 mode === "student"
-                  ? "e.g. AGN0017 or 10-digit mobile number"
+                  ? "e.g. XXX0000 or 10-digit mobile number"
                   : mode === "fee_admin"
                   ? "Enter your Fee Admin password"
                   : "Enter your Super Admin password"
@@ -310,7 +310,7 @@ function LoginForm() {
                 </span>{" "}
                 Your registration code (e.g.{" "}
                 <code className="font-mono font-bold text-[#1E3A8A]">
-                  RG240017
+                  RG24XXXX
                 </code>
                 ).
               </li>
@@ -319,7 +319,7 @@ function LoginForm() {
                 First 3 letters of your Name + Last 4 digits of your Student ID
                 (e.g.{" "}
                 <code className="font-mono font-bold text-[#1E3A8A]">
-                  AGN0017
+                  XXX0000
                 </code>
                 ) or your registered 10-digit Contact Number.
               </li>

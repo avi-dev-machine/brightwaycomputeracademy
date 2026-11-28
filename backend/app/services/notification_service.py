@@ -59,6 +59,14 @@ def _build_wa_me_url(contact_number: str, message: str) -> str | None:
     return f"https://wa.me/{phone_e164}?text={urllib.parse.quote(message)}"
 
 
+def _build_sms_url(contact_number: str, message: str) -> str | None:
+    digits = "".join(ch for ch in (contact_number or "") if ch.isdigit())
+    if len(digits) < 10 or digits[-10:] == "0000000000":
+        return None
+    phone_e164 = f"+91{digits[-10:]}"
+    return f"sms:{phone_e164}?body={urllib.parse.quote(message)}"
+
+
 class NotificationService:
     def __init__(
         self,
@@ -158,9 +166,10 @@ class NotificationService:
         )
         phone = row.get("whatsapp_number") or row.get("contact_number") or ""
         wa_url = _build_wa_me_url(phone, body)
+        sms_url = _build_sms_url(phone, body)
 
         channel_results: list[dict[str, Any]] = []
-        primary_delivery_status = "MANUAL_FALLBACK_READY" if wa_url else "FAILED"
+        primary_delivery_status = "MANUAL_FALLBACK_READY" if (wa_url or sms_url) else "FAILED"
         for ch in selected_channels:
             if ch == "WHATSAPP":
                 res = self._gateway.send_whatsapp(recipient_phone=phone, body=body)
@@ -183,7 +192,11 @@ class NotificationService:
                 )
             elif ch == "SMS":
                 res = self._gateway.send_sms(recipient_phone=phone, body=body)
-                ch_status = "SENT" if res.ok else "FAILED"
+                ch_status = (
+                    "SENT"
+                    if res.ok
+                    else ("MANUAL_FALLBACK_READY" if sms_url else "FAILED")
+                )
                 if "WHATSAPP" not in selected_channels:
                     primary_delivery_status = ch_status
                 channel_results.append(
@@ -193,6 +206,7 @@ class NotificationService:
                         "status": ch_status,
                         "provider": res.provider,
                         "provider_message_id": res.provider_message_id,
+                        "sms_url": sms_url,
                         "error": res.error,
                     }
                 )
@@ -254,6 +268,7 @@ class NotificationService:
             "amount": float(fee_amount),
             "payment_link": pay_link,
             "whatsapp_url": wa_url,
+            "sms_url": sms_url,
             "message": body,
             "channels": channel_results,
             "delivery_status": primary_delivery_status,

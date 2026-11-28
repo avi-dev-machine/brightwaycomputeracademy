@@ -20,6 +20,7 @@ import {
   CalendarClock,
   CalendarOff,
   RefreshCw,
+  Smartphone,
 } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useToast } from "@/components/ui/toast";
@@ -205,6 +206,14 @@ export default function MonthlyFeeManagementPage() {
   const [modalMode, setModalMode] = useState<string>("CASH");
   const [modalRemarks, setModalRemarks] = useState<string>("");
   const [isSavingPayment, setIsSavingPayment] = useState(false);
+  const [savedBillResult, setSavedBillResult] = useState<{
+    id: string;
+    invoice_number?: string;
+    status: string;
+    amount: number;
+    month_year: string;
+    payment_mode: string;
+  } | null>(null);
 
   // Section 8: Edit Payment Date Modal State
   const [editingDateTarget, setEditingDateTarget] = useState<{
@@ -309,6 +318,7 @@ export default function MonthlyFeeManagementPage() {
     );
     setModalMode(cell.payment_mode || "CASH");
     setModalRemarks("");
+    setSavedBillResult(null);
   };
 
   const handleSavePaymentRecord = async (e: React.FormEvent) => {
@@ -362,24 +372,26 @@ export default function MonthlyFeeManagementPage() {
       toast({
         type: "success",
         title:
-          res.status === "PAID"
-            ? `Invoice ${res.invoice_number || ""} Generated & Dispatched`
+          res.status === "PAID" || res.status === "PARTIALLY PAID"
+            ? `Invoice ${res.invoice_number || ""} Generated & Saved`
             : `Updated to ${res.status}`,
         description:
-          res.status === "PAID"
-            ? `${editingCell.student.name} marked PAID (₹${totalPaid} • ${modalMode}). OpenWA WhatsApp PDF: ${res.whatsapp_delivery_status || "READY"}.`
+          res.status === "PAID" || res.status === "PARTIALLY PAID"
+            ? `${editingCell.student.name} marked ${res.status} (₹${totalPaid} • ${modalMode}). Send the bill via WhatsApp or SMS below.`
             : `${editingCell.student.name} marked ${res.status} for ${editingCell.monthYear}.`,
       });
 
-      if (
-        res.status === "PAID" &&
-        res.whatsapp_delivery_status !== "SENT" &&
-        res.whatsapp_url
-      ) {
-        window.open(res.whatsapp_url, "_blank", "noopener,noreferrer");
-      }
-
-      setEditingCell(null);
+      setSavedBillResult({
+        id: res.id,
+        invoice_number: res.invoice_number,
+        status: res.status || modalStatus,
+        amount:
+          modalStatus === "PAID" || modalStatus === "PARTIALLY PAID"
+            ? totalPaid
+            : editingCell.student.monthly_fee,
+        month_year: editingCell.monthYear,
+        payment_mode: modalMode,
+      });
       queryClient.invalidateQueries({ queryKey: ["admin"] });
     } catch (err) {
       toast({
@@ -453,6 +465,34 @@ export default function MonthlyFeeManagementPage() {
         title: "WhatsApp Dispatch Failed",
         description:
           err instanceof Error ? err.message : "Could not send WhatsApp receipt.",
+      });
+    }
+  };
+
+  const handleSendSms = async (paymentId: string) => {
+    try {
+      const res = await api.post<{
+        sms_delivery_status: string;
+        sms_url?: string;
+      }>(`/v1/payments/${paymentId}/send-sms`, {});
+      toast({
+        type: "success",
+        title: `SMS Receipt: ${res.sms_delivery_status}`,
+        description:
+          res.sms_delivery_status === "SENT"
+            ? "Official bill receipt sent via SMS API."
+            : "Opening SMS with official bill receipt link.",
+      });
+      if (res.sms_delivery_status !== "SENT" && res.sms_url) {
+        window.open(res.sms_url, "_self");
+      }
+      queryClient.invalidateQueries({ queryKey: ["admin"] });
+    } catch (err) {
+      toast({
+        type: "error",
+        title: "SMS Dispatch Failed",
+        description:
+          err instanceof Error ? err.message : "Could not send SMS receipt.",
       });
     }
   };
@@ -809,7 +849,77 @@ export default function MonthlyFeeManagementPage() {
               </div>
             </div>
 
+            {savedBillResult && (
+              <div className="rounded-xl border-2 border-emerald-300 bg-emerald-50/80 p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
+                  <div>
+                    <p className="text-xs font-extrabold text-emerald-950">
+                      {savedBillResult.status === "PAID" ||
+                      savedBillResult.status === "PARTIALLY PAID"
+                        ? `Bill Generated — Invoice ${
+                            savedBillResult.invoice_number || "Allocated"
+                          }`
+                        : `Fee Status Updated to ${savedBillResult.status}`}
+                    </p>
+                    <p className="text-[11px] text-emerald-800">
+                      {savedBillResult.month_year} • ₹
+                      {savedBillResult.amount.toLocaleString("en-IN")} via{" "}
+                      {savedBillResult.payment_mode}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {savedBillResult.id && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleRetryWhatsApp(savedBillResult.id)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        <span>Send Bill through WhatsApp</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSendSms(savedBillResult.id)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1E3A8A] text-white px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+                      >
+                        <Smartphone className="h-3.5 w-3.5" />
+                        <span>Send Bill through SMS</span>
+                      </button>
+                    </>
+                  )}
+                  {(savedBillResult.status === "PAID" ||
+                    savedBillResult.status === "PARTIALLY PAID") &&
+                    savedBillResult.id && (
+                      <>
+                        <a
+                          href={`/api/backend/v1/payments/${savedBillResult.id}/invoice`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 px-3 py-2 text-xs font-extrabold text-[#1E3A8A]"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          <span>Official Bill</span>
+                        </a>
+                        <a
+                          href={`/api/backend/v1/payments/${savedBillResult.id}/receipt.pdf`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>PDF</span>
+                        </a>
+                      </>
+                    )}
+                </div>
+              </div>
+            )}
+
             {editingCell.cell.id &&
+              !savedBillResult &&
               (editingCell.cell.status === "PAID" ||
                 editingCell.cell.status === "PARTIALLY PAID") && (
                 <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -826,7 +936,23 @@ export default function MonthlyFeeManagementPage() {
                       • {editingCell.cell.generated_by_role || "SUPER ADMIN"})
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleRetryWhatsApp(editingCell.cell.id!)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      <span>WhatsApp</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSendSms(editingCell.cell.id!)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#2563EB] hover:bg-[#1E3A8A] text-white px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer"
+                    >
+                      <Smartphone className="h-3.5 w-3.5" />
+                      <span>SMS</span>
+                    </button>
                     <a
                       href={`/api/backend/v1/payments/${editingCell.cell.id}/invoice`}
                       target="_blank"
@@ -852,10 +978,13 @@ export default function MonthlyFeeManagementPage() {
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() => setEditingCell(null)}
+                onClick={() => {
+                  setSavedBillResult(null);
+                  setEditingCell(null);
+                }}
                 className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 cursor-pointer"
               >
-                Cancel
+                {savedBillResult ? "Done / Close" : "Cancel"}
               </button>
               <button
                 type="submit"
@@ -868,8 +997,10 @@ export default function MonthlyFeeManagementPage() {
                   <Save className="h-3.5 w-3.5" />
                 )}
                 <span>
-                  {modalStatus === "PAID"
-                    ? "Save, Generate Bill & Send WhatsApp"
+                  {savedBillResult
+                    ? "Update Bill Again"
+                    : modalStatus === "PAID"
+                    ? "Save & Generate Bill"
                     : "Save Status"}
                 </span>
               </button>
@@ -1321,6 +1452,15 @@ export default function MonthlyFeeManagementPage() {
                                 >
                                   <MessageSquare className="h-3 w-3 text-emerald-700" />
                                   <span>WhatsApp</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSendSms(cell.id!)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#1E3A8A] px-2 py-1 text-[11px] font-extrabold cursor-pointer"
+                                  title="Send Bill via SMS"
+                                >
+                                  <Smartphone className="h-3 w-3 text-[#2563EB]" />
+                                  <span>SMS</span>
                                 </button>
                               </>
                             )}

@@ -23,6 +23,7 @@ export interface DirectoryStudentItem {
   student_id: string;
   contact_number: string;
   course: string;
+  course_name?: string;
 }
 
 interface PaginatedDirectoryStudents {
@@ -43,7 +44,12 @@ interface StudentDirectoryTableProps {
   basePath?: string;
 }
 
-type SortField = "name" | "student_id" | "contact_number" | "course";
+type SortField =
+  | "name"
+  | "student_id"
+  | "contact_number"
+  | "course"
+  | "course_name";
 
 export function StudentDirectoryTable({
   title = "Student Directory",
@@ -149,7 +155,7 @@ export function StudentDirectoryTable({
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search by Student Name, Student ID (e.g. RG240017), or Contact Number..."
+              placeholder="Search by Student Name, Student ID (e.g. RG24XXXX), Course Name, or Contact Number..."
               className="w-full rounded-xl border border-slate-300 bg-slate-50/60 pl-10 pr-4 py-2.5 text-xs font-medium text-slate-900 focus:border-[#1E3A8A] focus:bg-white focus:outline-hidden"
             />
           </div>
@@ -240,6 +246,22 @@ export function StudentDirectoryTable({
                     {renderSortIcon("course")}
                   </button>
                 </th>
+                <th className="py-3.5 px-5">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("course_name")}
+                    className="inline-flex items-center gap-1.5 hover:text-[#1E3A8A] cursor-pointer"
+                  >
+                    <span>
+                      {selectedCourse === "CERT"
+                        ? "Course Name"
+                        : selectedCourse === "NON-CERT"
+                        ? "Class (I–XII)"
+                        : "Course Name / Class (I–XII)"}
+                    </span>
+                    {renderSortIcon("course_name")}
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 text-xs">
@@ -247,6 +269,16 @@ export function StudentDirectoryTable({
                 const profileHref = `${resolvedBasePath}/${encodeURIComponent(
                   student.id
                 )}`;
+                const rawAttr = (student.course_name || "").trim();
+                const cleanAttr =
+                  rawAttr &&
+                  rawAttr.toUpperCase() !== "CERT" &&
+                  rawAttr.toUpperCase() !== "NON-CERT" &&
+                  rawAttr.toUpperCase() !== "GENERAL"
+                    ? student.course === "NON-CERT"
+                      ? `Class ${rawAttr.replace(/^Class\s+/i, "")}`
+                      : rawAttr
+                    : "";
                 return (
                   <tr
                     key={student.id}
@@ -284,6 +316,9 @@ export function StudentDirectoryTable({
                       >
                         {student.course}
                       </span>
+                    </td>
+                    <td className="py-3.5 px-5 font-bold text-slate-800">
+                      {cleanAttr}
                     </td>
                   </tr>
                 );

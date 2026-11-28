@@ -26,6 +26,8 @@ import {
   Save,
   ShieldCheck,
   IdCard,
+  Smartphone,
+  CheckCircle2,
 } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useAuth } from "@/providers/auth-provider";
@@ -277,8 +279,20 @@ export default function SharedStudentProfilePage() {
   const [billReference, setBillReference] = useState("");
   const [billRemarks, setBillRemarks] = useState("");
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
+  const [recordedBillResult, setRecordedBillResult] = useState<{
+    id: string;
+    invoice_number?: string;
+    status: string;
+    amount: number;
+    month_year: string;
+    payment_mode: string;
+    whatsapp_url?: string;
+    whatsapp_delivery_status?: string;
+    sms_url?: string;
+    sms_delivery_status?: string;
+  } | null>(null);
 
-  // 3. Send WhatsApp Fee Reminder Modal State (Section 10)
+  // 3. Send WhatsApp / SMS Fee Reminder Modal State (Section 10)
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [reminderMonthYear, setReminderMonthYear] = useState("2026-06");
   const [reminderPendingAmount, setReminderPendingAmount] = useState("600");
@@ -321,6 +335,7 @@ export default function SharedStudentProfilePage() {
   const [editParentName, setEditParentName] = useState("");
   const [editGuardianContact, setEditGuardianContact] = useState("");
   const [editCourse, setEditCourse] = useState("CERT");
+  const [editCourseName, setEditCourseName] = useState("");
   const [editAdmissionDate, setEditAdmissionDate] = useState("");
   const [editMonthlyFee, setEditMonthlyFee] = useState("600");
   const [editActive, setEditActive] = useState(true);
@@ -367,6 +382,7 @@ export default function SharedStudentProfilePage() {
     );
     setBillReference(entry?.reference || "");
     setBillRemarks(entry?.remarks || "");
+    setRecordedBillResult(null);
     setShowPaymentModal(true);
   };
 
@@ -410,6 +426,13 @@ export default function SharedStudentProfilePage() {
     setEditParentName(student.parent_name || "");
     setEditGuardianContact(student.guardian_contact || "");
     setEditCourse(student.course || "CERT");
+    setEditCourseName(
+      student.course_name &&
+        student.course_name !== "CERT" &&
+        student.course_name !== "NON-CERT"
+        ? student.course_name
+        : ""
+    );
     setEditAdmissionDate(student.admission_date || "2026-01-01");
     setEditMonthlyFee(String(student.monthly_fee || 600));
     setEditActive(student.active);
@@ -459,9 +482,13 @@ export default function SharedStudentProfilePage() {
         status: string;
         whatsapp_url?: string;
         whatsapp_delivery_status?: string;
+        sms_url?: string;
+        sms_delivery_status?: string;
         whatsapp_dispatch?: {
           whatsapp_url?: string;
           whatsapp_delivery_status?: string;
+          sms_url?: string;
+          sms_delivery_status?: string;
         };
       }>(`/v1/admin/students/${encodeURIComponent(student.id)}/fee-status`, {
         status: billStatus,
@@ -483,6 +510,11 @@ export default function SharedStudentProfilePage() {
         res.whatsapp_dispatch?.whatsapp_delivery_status ||
         "READY";
       const waUrl = res.whatsapp_url || res.whatsapp_dispatch?.whatsapp_url;
+      const smsUrl = res.sms_url || res.whatsapp_dispatch?.sms_url;
+      const smsStatus =
+        res.sms_delivery_status ||
+        res.whatsapp_dispatch?.sms_delivery_status ||
+        "READY";
 
       toast({
         type: "success",
@@ -490,19 +522,21 @@ export default function SharedStudentProfilePage() {
           billStatus === "PAID" || billStatus === "PARTIALLY PAID"
             ? `Invoice ${res.invoice_number || ""} Generated & Saved`
             : `Fee Status Updated to ${billStatus}`,
-        description: `${student.name} (${billMonthYear}) — ₹${totalPaid} via ${billPaymentMode}. WhatsApp Receipt: ${waStatus}.`,
+        description: `${student.name} (${billMonthYear}) — ₹${totalPaid} via ${billPaymentMode}. Use the buttons below to send the bill via SMS or WhatsApp.`,
       });
 
-      if (
-        (billStatus === "PAID" || billStatus === "PARTIALLY PAID") &&
-        waStatus !== "SENT" &&
-        waUrl
-      ) {
-        window.open(waUrl, "_blank", "noopener,noreferrer");
-      }
-
-      setShowPaymentModal(false);
-      setSelectedMonthEntry(null);
+      setRecordedBillResult({
+        id: res.id,
+        invoice_number: res.invoice_number,
+        status: res.status || billStatus,
+        amount: totalPaid,
+        month_year: billMonthYear,
+        payment_mode: billPaymentMode,
+        whatsapp_url: waUrl,
+        whatsapp_delivery_status: waStatus,
+        sms_url: smsUrl,
+        sms_delivery_status: smsStatus,
+      });
       refreshProfile();
     } catch (err) {
       toast({
@@ -516,9 +550,10 @@ export default function SharedStudentProfilePage() {
     }
   };
 
-  // Send WhatsApp Fee Reminder (Section 10)
-  const handleConfirmSendReminder = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Send Fee Reminder via WhatsApp or SMS (Section 10)
+  const handleSendReminderViaChannel = async (
+    channel: "WHATSAPP" | "SMS"
+  ) => {
     if (!student) return;
     setIsSendingReminder(true);
     try {
@@ -526,6 +561,7 @@ export default function SharedStudentProfilePage() {
       const res = await api.post<{
         id: string;
         whatsapp_url?: string | null;
+        sms_url?: string | null;
         delivery_status?: string;
         channels?: Array<{
           channel: string;
@@ -535,7 +571,7 @@ export default function SharedStudentProfilePage() {
       }>("/v1/notifications/send-reminder", {
         student_id: student.student_id || student.id,
         month_year: reminderMonthYear,
-        channels: ["WHATSAPP"],
+        channels: [channel],
         pending_amount: pendingAmt,
       });
 
@@ -543,13 +579,23 @@ export default function SharedStudentProfilePage() {
       toast({
         type: "success",
         title:
-          statusStr === "SENT"
+          channel === "SMS"
+            ? statusStr === "SENT"
+              ? "SMS Reminder Sent via API"
+              : "SMS Reminder Ready & Logged"
+            : statusStr === "SENT"
             ? "WhatsApp Reminder Sent via API"
             : "WhatsApp Reminder Ready & Logged",
         description: `Reminder logged for ${student.name} (${reminderMonthYear} • ₹${pendingAmt}). Status: ${statusStr}.`,
       });
 
-      if (statusStr !== "SENT" && res.whatsapp_url) {
+      if (channel === "SMS" && statusStr !== "SENT" && res.sms_url) {
+        window.open(res.sms_url, "_self");
+      } else if (
+        channel === "WHATSAPP" &&
+        statusStr !== "SENT" &&
+        res.whatsapp_url
+      ) {
         window.open(res.whatsapp_url, "_blank", "noopener,noreferrer");
       }
 
@@ -565,6 +611,11 @@ export default function SharedStudentProfilePage() {
     } finally {
       setIsSendingReminder(false);
     }
+  };
+
+  const handleConfirmSendReminder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await handleSendReminderViaChannel("WHATSAPP");
   };
 
   // Correct Payment Date with Audit Logging (Section 12)
@@ -688,6 +739,35 @@ export default function SharedStudentProfilePage() {
     }
   };
 
+  // Send SMS Receipt
+  const handleSendSmsReceipt = async (paymentId: string) => {
+    try {
+      const res = await api.post<{
+        sms_delivery_status: string;
+        sms_url?: string | null;
+      }>(`/v1/payments/${encodeURIComponent(paymentId)}/send-sms`);
+      toast({
+        type: "success",
+        title: `SMS Receipt: ${res.sms_delivery_status}`,
+        description:
+          res.sms_delivery_status === "SENT"
+            ? "Official bill receipt sent via SMS API."
+            : "Opening SMS with official bill receipt link.",
+      });
+      if (res.sms_delivery_status !== "SENT" && res.sms_url) {
+        window.open(res.sms_url, "_self");
+      }
+      refreshProfile();
+    } catch (err) {
+      toast({
+        type: "error",
+        title: "SMS Dispatch Failed",
+        description:
+          err instanceof Error ? err.message : "Could not send SMS receipt.",
+      });
+    }
+  };
+
   // Super Admin & Fee Admin Update Student Registration & Photo
   const handleSaveStudentEdit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -708,6 +788,7 @@ export default function SharedStudentProfilePage() {
           parent_name: editParentName.trim(),
           guardian_contact: editGuardianContact.trim(),
           course: editCourse.trim().toUpperCase(),
+          course_name: editCourseName.trim(),
           admission_date: editAdmissionDate.trim(),
           monthly_fee: Number(editMonthlyFee) || 600,
           active: editActive,
@@ -1166,9 +1247,22 @@ export default function SharedStudentProfilePage() {
               <dt className="text-slate-500 font-medium">Course Enrolled</dt>
               <dd className="font-extrabold text-[#1E3A8A] mt-0.5">
                 {student.course}
-                {student.course_name && student.course_name !== student.course
-                  ? ` (${student.course_name})`
-                  : ""}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-slate-500 font-medium">
+                {student.course === "NON-CERT"
+                  ? "Class (1–12 in Roman)"
+                  : "Course Name"}
+              </dt>
+              <dd className="font-extrabold text-slate-900 mt-0.5">
+                {student.course_name &&
+                student.course_name !== "CERT" &&
+                student.course_name !== "NON-CERT"
+                  ? student.course === "NON-CERT"
+                    ? `Class ${student.course_name}`
+                    : student.course_name
+                  : "—"}
               </dd>
             </div>
             <div>
@@ -1682,6 +1776,14 @@ export default function SharedStudentProfilePage() {
                           <MessageSquare className="h-3 w-3 text-emerald-600" />
                           <span>WhatsApp</span>
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSendSmsReceipt(p.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 px-2 py-1 text-[11px] font-bold text-[#1E3A8A] cursor-pointer"
+                        >
+                          <Smartphone className="h-3 w-3 text-[#2563EB]" />
+                          <span>SMS</span>
+                        </button>
                       </td>
                     </tr>
                   );
@@ -1985,6 +2087,26 @@ export default function SharedStudentProfilePage() {
                       <Download className="h-3.5 w-3.5" />
                       <span>Download PDF</span>
                     </a>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleRetryWhatsAppReceipt(selectedMonthEntry.payment_id!)
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      <span>Send Bill via WhatsApp</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSendSmsReceipt(selectedMonthEntry.payment_id!)
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1E3A8A] text-white px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+                    >
+                      <Smartphone className="h-3.5 w-3.5" />
+                      <span>Send Bill via SMS</span>
+                    </button>
                   </>
                 )}
 
@@ -2227,13 +2349,98 @@ export default function SharedStudentProfilePage() {
               </span>
             </div>
 
+            {recordedBillResult && (
+              <div className="rounded-xl border-2 border-emerald-300 bg-emerald-50/80 p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
+                    <div>
+                      <p className="text-xs font-extrabold text-emerald-950">
+                        {recordedBillResult.status === "PAID" ||
+                        recordedBillResult.status === "PARTIALLY PAID"
+                          ? `Bill Generated — Invoice ${
+                              recordedBillResult.invoice_number || "Allocated"
+                            }`
+                          : `Fee Status Updated to ${recordedBillResult.status}`}
+                      </p>
+                      <p className="text-[11px] text-emerald-800">
+                        {recordedBillResult.month_year} • ₹
+                        {recordedBillResult.amount.toLocaleString("en-IN")} via{" "}
+                        {recordedBillResult.payment_mode}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {recordedBillResult.id && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleRetryWhatsAppReceipt(recordedBillResult.id)
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-extrabold shadow-2xs cursor-pointer"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        <span>Send Bill through WhatsApp</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSendSmsReceipt(recordedBillResult.id)
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1E3A8A] text-white px-3.5 py-2 text-xs font-extrabold shadow-2xs cursor-pointer"
+                      >
+                        <Smartphone className="h-3.5 w-3.5" />
+                        <span>Send Bill through SMS</span>
+                      </button>
+                    </>
+                  )}
+
+                  {(recordedBillResult.status === "PAID" ||
+                    recordedBillResult.status === "PARTIALLY PAID") &&
+                    recordedBillResult.id && (
+                      <>
+                        <a
+                          href={`/api/backend/v1/payments/${encodeURIComponent(
+                            recordedBillResult.id
+                          )}/invoice`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 px-3 py-2 text-xs font-extrabold text-[#1E3A8A]"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          <span>View / Print Bill</span>
+                        </a>
+                        <a
+                          href={`/api/backend/v1/payments/${encodeURIComponent(
+                            recordedBillResult.id
+                          )}/receipt.pdf`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>Download PDF</span>
+                        </a>
+                      </>
+                    )}
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() => setShowPaymentModal(false)}
+                onClick={() => {
+                  setRecordedBillResult(null);
+                  setShowPaymentModal(false);
+                }}
                 className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 cursor-pointer"
               >
-                Cancel
+                {recordedBillResult ? "Done / Close" : "Cancel"}
               </button>
               <button
                 type="submit"
@@ -2245,7 +2452,11 @@ export default function SharedStudentProfilePage() {
                 ) : (
                   <Save className="h-4 w-4 text-[#FBBF24]" />
                 )}
-                <span>Confirm Payment &amp; Generate PDF Receipt</span>
+                <span>
+                  {recordedBillResult
+                    ? "Update Bill Again"
+                    : "Confirm Payment & Generate PDF Receipt"}
+                </span>
               </button>
             </div>
           </form>
@@ -2337,13 +2548,26 @@ export default function SharedStudentProfilePage() {
               </pre>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setShowReminderModal(false)}
                 className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 cursor-pointer"
               >
                 Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSendingReminder}
+                onClick={() => handleSendReminderViaChannel("SMS")}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] hover:bg-[#1E3A8A] text-white px-4 py-2.5 text-xs font-extrabold shadow-xs cursor-pointer"
+              >
+                {isSendingReminder ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Smartphone className="h-4 w-4" />
+                )}
+                <span>Send Reminder via SMS</span>
               </button>
               <button
                 type="submit"
@@ -2355,7 +2579,7 @@ export default function SharedStudentProfilePage() {
                 ) : (
                   <Send className="h-4 w-4" />
                 )}
-                <span>Confirm &amp; Send WhatsApp Reminder</span>
+                <span>Send Reminder via WhatsApp</span>
               </button>
             </div>
           </form>
@@ -2630,12 +2854,57 @@ export default function SharedStudentProfilePage() {
                 </label>
                 <select
                   value={editCourse}
-                  onChange={(e) => setEditCourse(e.target.value)}
+                  onChange={(e) => {
+                    setEditCourse(e.target.value);
+                    setEditCourseName("");
+                  }}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
                 >
                   <option value="CERT">CERT</option>
                   <option value="NON-CERT">NON-CERT</option>
                 </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
+                  {editCourse === "NON-CERT"
+                    ? "Class (1–12 in Roman)"
+                    : "Course Name (Manual Entry)"}
+                </label>
+                {editCourse === "NON-CERT" ? (
+                  <select
+                    value={editCourseName}
+                    onChange={(e) => setEditCourseName(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                  >
+                    <option value="">-- Select Class (I – XII) --</option>
+                    {[
+                      "I",
+                      "II",
+                      "III",
+                      "IV",
+                      "V",
+                      "VI",
+                      "VII",
+                      "VIII",
+                      "IX",
+                      "X",
+                      "XI",
+                      "XII",
+                    ].map((rom) => (
+                      <option key={rom} value={rom}>
+                        Class {rom}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={editCourseName}
+                    onChange={(e) => setEditCourseName(e.target.value)}
+                    placeholder="e.g. ADOAP, DCAE, DDTP, Python..."
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                  />
+                )}
               </div>
               <div>
                 <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">

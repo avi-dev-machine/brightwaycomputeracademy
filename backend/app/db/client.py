@@ -221,6 +221,12 @@ def init_pool(settings: Settings | None = None) -> Any:
                         }
                     },
                 )
+
+            # Ensure course_name starts blank for existing students where it was defaulted to CERT/NON-CERT
+            db["students"].update_many(
+                {"course_name": {"$in": ["CERT", "NON-CERT", "GENERAL"]}},
+                {"$set": {"course_name": ""}},
+            )
     except Exception as exc:
         logger.warning("Auto-seed check warning: %s", exc)
     return db

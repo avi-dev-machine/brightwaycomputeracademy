@@ -8,6 +8,21 @@ import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/components/ui/toast";
 import { StudentDirectoryTable } from "@/components/students/student-directory-table";
 
+const ROMAN_CLASSES = [
+  "I",
+  "II",
+  "III",
+  "IV",
+  "V",
+  "VI",
+  "VII",
+  "VIII",
+  "IX",
+  "X",
+  "XI",
+  "XII",
+];
+
 export default function AdminStudentsDirectoryPage() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -21,6 +36,7 @@ export default function AdminStudentsDirectoryPage() {
   const [newStudentId, setNewStudentId] = useState("");
   const [newContact, setNewContact] = useState("");
   const [newCourse, setNewCourse] = useState("CERT");
+  const [newCourseName, setNewCourseName] = useState("");
   const [newParentName, setNewParentName] = useState("");
   const [newDob, setNewDob] = useState("");
   const [newAddress, setNewAddress] = useState("");
@@ -53,6 +69,7 @@ export default function AdminStudentsDirectoryPage() {
         student_id: newStudentId.trim().toUpperCase(),
         contact_number: newContact.trim(),
         course: newCourse,
+        course_name: newCourseName.trim(),
         parent_name: newParentName.trim(),
         dob: newDob.trim(),
         address: newAddress.trim(),
@@ -70,6 +87,7 @@ export default function AdminStudentsDirectoryPage() {
       setNewName("");
       setNewStudentId("");
       setNewContact("");
+      setNewCourseName("");
       setNewParentName("");
       setNewDob("");
       setNewAddress("");
@@ -176,12 +194,49 @@ export default function AdminStudentsDirectoryPage() {
                 </label>
                 <select
                   value={newCourse}
-                  onChange={(e) => setNewCourse(e.target.value)}
+                  onChange={(e) => {
+                    setNewCourse(e.target.value);
+                    setNewCourseName("");
+                  }}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
                 >
                   <option value="CERT">CERT</option>
                   <option value="NON-CERT">NON-CERT</option>
                 </select>
+              </div>
+              <div className="sm:col-span-2">
+                {newCourse === "CERT" ? (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Course Name (Manual Entry for CERT)
+                    </label>
+                    <input
+                      type="text"
+                      value={newCourseName}
+                      onChange={(e) => setNewCourseName(e.target.value)}
+                      placeholder="Enter Course Name (e.g. ADOAP, DCAE, DDTP, RCIT)..."
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Class (1–12 in Roman for NON-CERT)
+                    </label>
+                    <select
+                      value={newCourseName}
+                      onChange={(e) => setNewCourseName(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                    >
+                      <option value="">— Select Class (I – XII) —</option>
+                      {ROMAN_CLASSES.map((rc) => (
+                        <option key={rc} value={rc}>
+                          Class {rc}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">

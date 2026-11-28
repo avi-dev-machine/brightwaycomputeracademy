@@ -656,7 +656,7 @@ class StudentService:
             "class_timing": class_timing,
             "reference_from": reference_from,
             "course": course,
-            "course_name": row.get("course_name") or course,
+            "course_name": str(row.get("course_name") or "").strip(),
             "course_code": row.get("course_code") or course,
             "batch": course,
             "batch_name": course,
@@ -769,6 +769,7 @@ class StudentService:
                         {"parent_name": rx},
                         {"address": rx},
                         {"course": rx},
+                        {"course_name": rx},
                         {"batch": rx},
                         {"password": rx},
                     ]
@@ -820,6 +821,7 @@ class StudentService:
             "student_id": "student_id",
             "contact_number": "contact_number",
             "course": "course",
+            "course_name": "course_name",
             "admission_date": "admission_date",
         }
         sort_field = allowed_sorts.get((sort_by or "name").strip().lower(), "name")
@@ -892,6 +894,7 @@ class StudentService:
                     "phone": contact,
                     "address": r.get("address") or "",
                     "course": course_val,
+                    "course_name": str(r.get("course_name") or "").strip(),
                     "batch": course_val,
                     "batch_name": course_val,
                     "admission_date": str(r.get("admission_date") or "2027-01-01")[:10],
@@ -999,6 +1002,7 @@ class StudentService:
             "religion": str(payload.get("religion") or "").strip(),
             "class_timing": str(payload.get("class_timing") or "").strip(),
             "course": course,
+            "course_name": str(payload.get("course_name") or "").strip(),
             "batch": course,
             "admission_date": admission_date,
             "monthly_fee": monthly_fee,
@@ -1147,6 +1151,7 @@ class StudentService:
             "medium",
             "religion",
             "class_timing",
+            "course_name",
         ):
             if opt_key in payload:
                 extra_updates[opt_key] = str(payload.get(opt_key) or "").strip()

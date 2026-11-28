@@ -15,6 +15,7 @@ import {
   Loader2,
   X,
   Save,
+  Smartphone,
 } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useToast } from "@/components/ui/toast";
@@ -138,6 +139,34 @@ export default function FeeAdminPaymentHistoryPage() {
         title: "WhatsApp Send Failed",
         description:
           err instanceof Error ? err.message : "Could not send WhatsApp receipt.",
+      });
+    }
+  };
+
+  const handleSendSms = async (paymentId: string) => {
+    try {
+      const res = await api.post<{
+        sms_delivery_status: string;
+        sms_url?: string | null;
+      }>(`/v1/payments/${encodeURIComponent(paymentId)}/send-sms`);
+      toast({
+        type: "success",
+        title: `SMS Receipt: ${res.sms_delivery_status}`,
+        description:
+          res.sms_delivery_status === "SENT"
+            ? "Official bill receipt sent via SMS API."
+            : "Opening SMS with official bill receipt link.",
+      });
+      if (res.sms_delivery_status !== "SENT" && res.sms_url) {
+        window.open(res.sms_url, "_self");
+      }
+      queryClient.invalidateQueries({ queryKey: ["fee-admin", "payments"] });
+    } catch (err) {
+      toast({
+        type: "error",
+        title: "SMS Send Failed",
+        description:
+          err instanceof Error ? err.message : "Could not send SMS receipt.",
       });
     }
   };
@@ -395,6 +424,14 @@ export default function FeeAdminPaymentHistoryPage() {
                         >
                           <MessageSquare className="h-3 w-3 text-emerald-600" />
                           <span>WhatsApp</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSendSms(tx.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 px-2 py-1 text-[11px] font-bold text-[#1E3A8A] cursor-pointer"
+                        >
+                          <Smartphone className="h-3 w-3 text-[#2563EB]" />
+                          <span>SMS</span>
                         </button>
                       </td>
                     </tr>

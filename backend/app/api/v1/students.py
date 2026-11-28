@@ -41,6 +41,7 @@ class StudentWritePayload(BaseModel):
     religion: str | None = Field(default=None, max_length=64)
     class_timing: str | None = Field(default=None, max_length=120)
     course: str | None = Field(default=None, max_length=120)
+    course_name: str | None = Field(default=None, max_length=120)
     batch: str | None = Field(default=None, max_length=120)
     admission_date: str | None = Field(default=None, max_length=32)
     monthly_fee: float | None = Field(default=None, ge=0)

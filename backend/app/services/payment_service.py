@@ -290,6 +290,8 @@ def _format_payment_row(
         "whatsapp_delivery_status": row.get("whatsapp_delivery_status") or "NOT_SENT",
         "whatsapp_url": row.get("whatsapp_url"),
         "whatsapp_message_id": row.get("whatsapp_message_id"),
+        "sms_delivery_status": row.get("sms_delivery_status") or "READY",
+        "sms_url": row.get("sms_url"),
         "remarks": row.get("remarks") or "",
     }
 
@@ -569,8 +571,20 @@ class PaymentService:
             if phone_e164 and digits[-10:] != "0000000000"
             else None
         )
+        sms_text = (
+            f"BRIGHTWAY COMPUTER EDUCATION: Fee payment of Rs.{amt_paid:.0f} received for "
+            f"{student_name} (ID: {student_code}) - {month_label}. "
+            f"Invoice: {inv_no} ({status_str}). "
+            f"Download PDF Receipt: {receipt_pdf_url}"
+        )
+        sms_url = (
+            f"sms:+{phone_e164}?body={urllib.parse.quote(sms_text)}"
+            if phone_e164 and digits[-10:] != "0000000000"
+            else None
+        )
 
         delivery_status = "MANUAL_FALLBACK_READY"
+        sms_status = "MANUAL_FALLBACK_READY"
         provider_msg_id: str | None = None
         error_msg: str | None = None
 
@@ -582,7 +596,8 @@ class PaymentService:
 
             if not phone_e164 or digits[-10:] == "0000000000":
                 delivery_status = "NO_VALID_WHATSAPP_NUMBER"
-                error_msg = "Student does not have a valid 10-digit WhatsApp number."
+                sms_status = "NO_VALID_PHONE_NUMBER"
+                error_msg = "Student does not have a valid 10-digit WhatsApp/SMS number."
             else:
                 wa_res = self._messaging.send_whatsapp_document(
                     recipient_phone=phone_raw,
@@ -600,14 +615,11 @@ class PaymentService:
                     error_msg = wa_res.error
 
                 # Also dispatch SMS confirmation via GreenSMS (or configured SMS provider)
-                self._messaging.send_sms(
+                sms_res = self._messaging.send_sms(
                     recipient_phone=phone_raw,
-                    body=(
-                        f"Brightway Computer Education: Payment of INR {amt_paid:.0f} received for "
-                        f"{student_name} ({student_code}) - {month_label}. "
-                        f"Invoice: {inv_no}. Receipt: {receipt_pdf_url}"
-                    ),
+                    body=sms_text,
                 )
+                sms_status = "SENT" if sms_res.ok else "MANUAL_FALLBACK_READY"
         except Exception as exc:
             # Never reverse or invalidate payment on WhatsApp failure
             delivery_status = "FAILED"
@@ -627,6 +639,7 @@ class PaymentService:
             "status": delivery_status,
             "provider_message_id": provider_msg_id,
             "whatsapp_url": wa_url,
+            "sms_url": sms_url,
             "receipt_pdf_url": receipt_pdf_url,
             "message": message_text,
             "error": error_msg,
@@ -642,6 +655,8 @@ class PaymentService:
                 "$set": {
                     "whatsapp_delivery_status": delivery_status,
                     "whatsapp_url": wa_url,
+                    "sms_delivery_status": sms_status,
+                    "sms_url": sms_url,
                     "whatsapp_message_id": provider_msg_id,
                     "whatsapp_last_attempt_at": now_iso,
                     "whatsapp_sent_event_key": f"{payment_id_str}:{inv_no}",
@@ -653,8 +668,89 @@ class PaymentService:
             "status": delivery_status,
             "whatsapp_delivery_status": delivery_status,
             "whatsapp_url": wa_url,
+            "sms_delivery_status": sms_status,
+            "sms_url": sms_url,
             "receipt_pdf_url": receipt_pdf_url,
             "message": message_text,
+            "sms_message": sms_text,
+            "error": error_msg,
+        }
+
+    def send_sms_receipt(
+        self, actor: CurrentUser, payment_id: UUID
+    ) -> dict[str, Any]:
+        row = self._db["fee_payments"].find_one({"id": str(payment_id)})
+        if not row:
+            raise NotFoundError("fee_payment", payment_id)
+        if row.get("status") not in ("PAID", "PARTIALLY PAID"):
+            raise ValidationError("SMS payment receipt can only be sent for PAID or PARTIALLY PAID invoices.")
+        row = self._ensure_invoice_allocated(dict(row))
+        student = self._resolve_student(
+            actor, row.get("student_key") or row.get("student_id")
+        )
+        # Ensure PDF is rendered and stored in DB before sending link
+        self.render_receipt_pdf(actor, payment_id)
+
+        settings = get_settings()
+        payment_id_str = str(row["id"])
+        student_name = student.get("name") or row.get("student_name") or "Student"
+        student_code = (
+            student.get("student_id")
+            or row.get("student_id")
+            or str(student.get("id", ""))[:8].upper()
+        )
+        month_yr = row.get("month_year") or get_active_month()
+        month_label = format_month_label(month_yr)
+        inv_no = row.get("invoice_number") or "A69001"
+        amt_paid = float(row.get("amount", 0))
+        status_str = row.get("status", "PAID")
+        phone_raw = student.get("contact_number") or ""
+        digits = "".join(ch for ch in phone_raw if ch.isdigit())
+        phone_e164 = f"91{digits[-10:]}" if len(digits) >= 10 else ""
+
+        base_url = (settings.public_app_url or "https://brightwaycomputeracademy.vercel.app").rstrip("/")
+        receipt_pdf_url = f"{base_url}/api/backend/v1/payments/{payment_id_str}/receipt.pdf"
+
+        sms_text = (
+            f"BRIGHTWAY COMPUTER EDUCATION: Fee payment of Rs.{amt_paid:.0f} received for "
+            f"{student_name} (ID: {student_code}) - {month_label}. "
+            f"Invoice: {inv_no} ({status_str}). "
+            f"Download PDF Receipt: {receipt_pdf_url}"
+        )
+        sms_url = (
+            f"sms:+{phone_e164}?body={urllib.parse.quote(sms_text)}"
+            if phone_e164 and digits[-10:] != "0000000000"
+            else None
+        )
+
+        sms_status = "MANUAL_FALLBACK_READY"
+        error_msg: str | None = None
+        if not phone_e164 or digits[-10:] == "0000000000":
+            sms_status = "NO_VALID_PHONE_NUMBER"
+            error_msg = "Student does not have a valid 10-digit contact number."
+        else:
+            try:
+                res = self._messaging.send_sms(recipient_phone=phone_raw, body=sms_text)
+                if res.ok:
+                    sms_status = "SENT"
+                else:
+                    sms_status = "MANUAL_FALLBACK_READY"
+                    error_msg = res.error
+            except Exception as exc:
+                sms_status = "MANUAL_FALLBACK_READY"
+                error_msg = str(exc)
+
+        self._db["fee_payments"].update_one(
+            {"id": payment_id_str},
+            {"$set": {"sms_delivery_status": sms_status, "sms_url": sms_url}},
+        )
+        return {
+            "status": sms_status,
+            "sms_delivery_status": sms_status,
+            "sms_url": sms_url,
+            "receipt_pdf_url": receipt_pdf_url,
+            "recipient_phone": phone_raw,
+            "message": sms_text,
             "error": error_msg,
         }
 

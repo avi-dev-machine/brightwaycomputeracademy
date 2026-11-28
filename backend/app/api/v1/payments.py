@@ -248,6 +248,20 @@ def retry_whatsapp_receipt(
     return ok(payment_service(container).retry_whatsapp_receipt(user, payment_id))
 
 
+@router.post(
+    "/{payment_id}/send-sms", response_model=ApiResponse[dict[str, Any]]
+)
+@router.post(
+    "/{payment_id}/retry-sms", response_model=ApiResponse[dict[str, Any]]
+)
+def send_sms_receipt(
+    payment_id: UUID,
+    user: AdminDep,
+    container: ContainerDep,
+) -> ApiResponse[dict[str, Any]]:
+    return ok(payment_service(container).send_sms_receipt(user, payment_id))
+
+
 @router.get("/{payment_id}/invoice", response_class=HTMLResponse)
 def view_generalized_invoice_html(
     payment_id: UUID,
