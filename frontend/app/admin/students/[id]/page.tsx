@@ -398,7 +398,7 @@ export default function SharedStudentProfilePage() {
   };
 
   const openEditStudentModal = () => {
-    if (!student || !isSuperAdmin) return;
+    if (!student) return;
     setEditName(student.name || "");
     setEditStudentId(student.student_id || "");
     setEditDob(student.dob || "");
@@ -688,10 +688,10 @@ export default function SharedStudentProfilePage() {
     }
   };
 
-  // Super Admin Update Student Registration (Section 8)
+  // Super Admin & Fee Admin Update Student Registration & Photo
   const handleSaveStudentEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!student || !isSuperAdmin) return;
+    if (!student) return;
     setIsSavingStudent(true);
     try {
       await api.patch(
@@ -952,26 +952,25 @@ export default function SharedStudentProfilePage() {
               <span>Mark Monthly Absence</span>
             </button>
 
-            {/* Super Admin Only Actions (Section 8) */}
+            <button
+              type="button"
+              onClick={openEditStudentModal}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] px-3.5 py-2.5 text-xs font-extrabold cursor-pointer"
+            >
+              <Edit className="h-3.5 w-3.5" />
+              <span>Edit Student / Photo</span>
+            </button>
+
+            {/* Super Admin Only Delete Action */}
             {isSuperAdmin && (
-              <>
-                <button
-                  type="button"
-                  onClick={openEditStudentModal}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] px-3.5 py-2.5 text-xs font-extrabold cursor-pointer"
-                >
-                  <Edit className="h-3.5 w-3.5" />
-                  <span>Edit Student</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDeleteStudent}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-3.5 py-2.5 text-xs font-extrabold cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>Delete</span>
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={handleDeleteStudent}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-3.5 py-2.5 text-xs font-extrabold cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete</span>
+              </button>
             )}
           </div>
         </div>
@@ -1058,15 +1057,13 @@ export default function SharedStudentProfilePage() {
                 A. Personal Information
               </h2>
             </div>
-            {isSuperAdmin && (
-              <button
-                type="button"
-                onClick={openEditStudentModal}
-                className="text-xs font-bold text-[#2563EB] hover:underline cursor-pointer"
-              >
-                Edit Details
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={openEditStudentModal}
+              className="text-xs font-bold text-[#2563EB] hover:underline cursor-pointer"
+            >
+              Edit Details / Photo
+            </button>
           </div>
 
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-xs">
@@ -2575,9 +2572,9 @@ export default function SharedStudentProfilePage() {
       )}
 
       {/* ===================================================================== */}
-      {/* MODAL 6: Super Admin Edit Student Registration (Section 8)            */}
+      {/* MODAL 6: Edit Student Registration & Photo (Super Admin & Fee Admin)  */}
       {/* ===================================================================== */}
-      {showEditStudentModal && isSuperAdmin && (
+      {showEditStudentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
           <form
             onSubmit={handleSaveStudentEdit}
@@ -2586,10 +2583,10 @@ export default function SharedStudentProfilePage() {
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
               <div>
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#2563EB]">
-                  Super Admin Exclusive • Edit Student Registration
+                  Administrator • Edit Student Details &amp; Photo
                 </span>
                 <h3 className="text-lg font-extrabold text-[#1E3A8A]">
-                  Update Registration for {student.name}
+                  Update Profile for {student.name}
                 </h3>
               </div>
               <button

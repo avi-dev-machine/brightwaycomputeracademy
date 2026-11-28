@@ -222,7 +222,7 @@ export default function OnlineAdmissionPage() {
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
-                <span>1. CERT Form (RGVCSM Official)</span>
+                <span>1. CERT Form (RGYCSM Official)</span>
               </button>
               <button
                 type="button"
@@ -301,26 +301,18 @@ export default function OnlineAdmissionPage() {
             />
 
             {/* ==============================================================
-                FORM 1: CERT ADMISSION FORM — RGVCSM (gemini-code-1795701867330.html)
+                FORM 1: CERT ADMISSION FORM — RGYCSM (Official Logo)
                ============================================================== */}
             {formType === "CERT" ? (
               <div className="mx-auto max-w-[840px] bg-white p-6 sm:p-9 shadow-xl border-t-4 border-[#b51f24] text-slate-900">
-                {/* Header matching gemini-code-1795701867330.html */}
+                {/* Header with Official RGYCSM Seal Logo */}
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-3">
                   <div className="w-28 flex flex-col items-center text-center">
-                    <div className="w-18 h-18 rounded-full border-[3px] border-[#b51f24] flex items-center justify-center relative mb-1">
-                      <div className="w-13 h-13 rounded-full border border-[#b51f24] flex items-center justify-center">
-                        <span className="text-xs font-black text-[#b51f24]">
-                          RGVCSM
-                        </span>
-                      </div>
-                    </div>
-                    <div className="text-base font-black text-[#b51f24] leading-none">
-                      RGVCSM
-                    </div>
-                    <div className="text-[8px] font-bold text-slate-800 border-t border-[#b51f24] pt-0.5 mt-0.5">
-                      ISO 9001 : 2015 ORG
-                    </div>
+                    <img
+                      src="/rgycsm-logo.png"
+                      alt="RGYCSM Official Seal"
+                      className="h-24 w-auto object-contain"
+                    />
                   </div>
 
                   <div className="flex-1 text-center px-2">

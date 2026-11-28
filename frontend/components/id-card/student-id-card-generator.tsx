@@ -73,7 +73,10 @@ export function StudentIdCardGenerator({
     canvas.width = width;
     canvas.height = height;
 
-    const drawCard = (loadedPhoto: HTMLImageElement | null) => {
+    const drawCard = (
+      loadedPhoto: HTMLImageElement | null,
+      rgycsmLogo: HTMLImageElement | null
+    ) => {
       // 1. Crisp White Card Background (#FFFFFF)
       ctx.fillStyle = "#FFFFFF";
       ctx.fillRect(0, 0, width, height);
@@ -95,16 +98,24 @@ export function StudentIdCardGenerator({
       ctx.fillStyle = "#F59E0B";
       ctx.fillRect(0, 150, width, 14);
 
-      // 4. Academy Emblem Circle in Header
-      ctx.fillStyle = "#FBBF24";
-      ctx.beginPath();
-      ctx.arc(78, 75, 42, 0, Math.PI * 2);
-      ctx.fill();
+      // 4. Official RGYCSM Seal Logo in Header
+      if (rgycsmLogo) {
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath();
+        ctx.roundRect(36, 16, 88, 118, 10);
+        ctx.fill();
+        ctx.drawImage(rgycsmLogo, 41, 20, 78, 110);
+      } else {
+        ctx.fillStyle = "#FBBF24";
+        ctx.beginPath();
+        ctx.arc(78, 75, 42, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.fillStyle = "#1E3A8A";
-      ctx.font = "900 32px Inter, system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("BW", 78, 86);
+        ctx.fillStyle = "#1E3A8A";
+        ctx.font = "900 22px Inter, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("RGYCSM", 78, 83);
+      }
 
       // 5. Academy Title, Affiliation & Institute Address
       ctx.textAlign = "left";
@@ -278,11 +289,18 @@ export function StudentIdCardGenerator({
       ctx.fillText(`STUDENT ID: ${studentId}`, width - 48, 612);
     };
 
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => drawCard(img);
-    img.onerror = () => drawCard(null);
-    img.src = activePhotoSrc;
+    const logoImg = new Image();
+    logoImg.crossOrigin = "anonymous";
+    const triggerDraw = (loadedLogo: HTMLImageElement | null) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => drawCard(img, loadedLogo);
+      img.onerror = () => drawCard(null, loadedLogo);
+      img.src = activePhotoSrc;
+    };
+    logoImg.onload = () => triggerDraw(logoImg);
+    logoImg.onerror = () => triggerDraw(null);
+    logoImg.src = "/rgycsm-logo.png";
   }, [
     name,
     studentId,

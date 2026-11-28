@@ -364,19 +364,24 @@ export default function LoginPage() {
       <div className="relative hidden lg:flex lg:w-1/2 flex-col justify-between bg-gradient-to-br from-[#1E3A8A] via-[#1E3A8A] to-[#2563EB] p-12 text-white overflow-hidden">
         <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#FBBF24_1px,transparent_1px)] [background-size:24px_24px]" />
 
-        <div className="relative z-10">
+        <div className="relative z-10 flex items-center gap-3">
           <Link href="/" className="inline-flex items-center gap-3">
             <img
               src="/brightway-logo.png"
               alt="Brightway Computer Education"
               className="h-14 w-auto rounded-xl bg-white p-1.5 shadow-lg object-contain"
             />
+            <img
+              src="/rgycsm-logo.png"
+              alt="RGYCSM Official Seal"
+              className="h-14 w-auto rounded-xl bg-white p-1 shadow-lg object-contain"
+            />
           </Link>
         </div>
 
         <div className="relative z-10 max-w-lg space-y-5">
           <span className="inline-block rounded-full bg-[#F59E0B] text-slate-950 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider">
-            Affiliated to RGVCSM / RGYCSM (rgycsm.org)
+            Affiliated to RGYCSM (rgycsm.org) • ISO 9001:2015 Certified
           </span>
           <h2 className="font-display text-4xl font-extrabold tracking-tight leading-tight">
             BRIGHTWAY COMPUTER EDUCATION — Digital Student &amp; Fee Portal.

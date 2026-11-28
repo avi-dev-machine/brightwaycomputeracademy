@@ -70,6 +70,18 @@ export default function FeeAdminPaymentHistoryPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const { data: invCounter } = useQuery<{
+    series: string;
+    sequence: number;
+    next_preview: string;
+  }>({
+    queryKey: ["fee-admin", "invoice-counter"],
+    queryFn: () =>
+      api.get<{ series: string; sequence: number; next_preview: string }>(
+        "/v1/payments/invoice-counter"
+      ),
+  });
+
   const { data: paymentsPage, isLoading } = useQuery<PaginatedPaymentsResponse>(
     {
       queryKey: ["fee-admin", "payments", statusFilter, monthFilter, page],
@@ -176,16 +188,21 @@ export default function FeeAdminPaymentHistoryPage() {
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <CreditCard className="h-5 w-5 text-[#1E3A8A]" />
               <h1 className="font-display text-xl font-extrabold text-slate-900">
                 Payment History &amp; Generated Invoices
               </h1>
+              {invCounter && (
+                <span className="rounded-full bg-blue-50 border border-blue-200 px-3 py-0.5 font-mono text-xs font-extrabold text-[#1E3A8A]">
+                  Next Invoice: {invCounter.next_preview}
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              View all recorded student fee payments, print or download official
-              PDF bills, send WhatsApp receipts, or open a student&apos;s
-              profile to record a new payment.
+              Unified global invoice sequence (A69001 → A99999 → B0001+)
+              shared across Online Razorpay payments and Admin-recorded fee
+              collections.
             </p>
           </div>
         </div>

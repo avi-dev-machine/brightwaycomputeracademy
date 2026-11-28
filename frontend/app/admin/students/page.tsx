@@ -13,7 +13,8 @@ export default function AdminStudentsDirectoryPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const isSuperAdmin = user?.role === "SUPER_ADMIN";
+  const basePath =
+    user?.role === "ADMIN" ? "/fee-admin/students" : "/admin/students";
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [newName, setNewName] = useState("");
@@ -27,7 +28,20 @@ export default function AdminStudentsDirectoryPage() {
     new Date().toISOString().slice(0, 10)
   );
   const [newMonthlyFee, setNewMonthlyFee] = useState("600");
+  const [newPhotoDataUrl, setNewPhotoDataUrl] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setNewPhotoDataUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleCreateStudent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,6 +59,7 @@ export default function AdminStudentsDirectoryPage() {
         admission_date: newAdmissionDate,
         monthly_fee: Number(newMonthlyFee) || 600,
         active: true,
+        ...(newPhotoDataUrl ? { photo_data_url: newPhotoDataUrl } : {}),
       });
       toast({
         type: "success",
@@ -58,7 +73,9 @@ export default function AdminStudentsDirectoryPage() {
       setNewParentName("");
       setNewDob("");
       setNewAddress("");
+      setNewPhotoDataUrl(null);
       queryClient.invalidateQueries({ queryKey: ["admin"] });
+      queryClient.invalidateQueries({ queryKey: ["fee-admin"] });
     } catch (err) {
       toast({
         type: "error",
@@ -74,23 +91,22 @@ export default function AdminStudentsDirectoryPage() {
   return (
     <div className="space-y-6">
       <StudentDirectoryTable
+        basePath={basePath}
         title="Academy Student Directory"
-        subtitle="Click any Student Name or Student ID to open their complete Student Profile, Monthly Fee Calendar, Payment History, Invoices, and Reminders."
+        subtitle="Click any Student Name or Student ID to open their complete Student Profile, edit details/photo, check Monthly Fee Calendar, collect payments, generate bills, and send reminders."
         headerActions={
-          isSuperAdmin ? (
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white px-4 py-2 text-xs font-extrabold shadow-xs cursor-pointer"
-            >
-              <Plus className="h-4 w-4 text-[#FBBF24]" />
-              <span>Add New Student</span>
-            </button>
-          ) : null
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white px-4 py-2 text-xs font-extrabold shadow-xs cursor-pointer"
+          >
+            <Plus className="h-4 w-4 text-[#FBBF24]" />
+            <span>Add New Student</span>
+          </button>
         }
       />
 
-      {showAddModal && isSuperAdmin && (
+      {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
           <form
             onSubmit={handleCreateStudent}
@@ -99,7 +115,7 @@ export default function AdminStudentsDirectoryPage() {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#2563EB]">
-                  Super Admin • Student Enrollment
+                  Student Enrollment
                 </span>
                 <h3 className="text-lg font-extrabold text-[#1E3A8A]">
                   Add New Student
@@ -210,6 +226,17 @@ export default function AdminStudentsDirectoryPage() {
                   value={newMonthlyFee}
                   onChange={(e) => setNewMonthlyFee(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono font-bold"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Student Photograph (Optional)
+                </label>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  onChange={handlePhotoChange}
+                  className="w-full text-xs"
                 />
               </div>
               <div className="sm:col-span-2">

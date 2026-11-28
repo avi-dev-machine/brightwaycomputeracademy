@@ -213,7 +213,7 @@ class StudentService:
                     identifier="SUPERADMIN",
                     admin_id="SUPERADMIN",
                     full_name="Avijnan Purkait",
-                    email="rgvcsm.kolkata@gmail.com",
+                    email="rgycsm.kolkata@gmail.com",
                 )
                 ps._dispatch_whatsapp_receipt_for_payment(
                     payment_row=dict(row),

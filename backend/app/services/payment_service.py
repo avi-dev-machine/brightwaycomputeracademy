@@ -43,9 +43,13 @@ from app.utils.pagination import Page, PageParams
 _MONTH_YEAR_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 _INVOICE_SEQ_LOCK = threading.Lock()
 _LOGO_PATH = BACKEND_DIR / "app" / "assets" / "brightway-logo.png"
+_RGYCSM_LOGO_PATH = BACKEND_DIR / "app" / "assets" / "rgycsm-logo.png"
 _LOGO_B64_CACHE: str | None = None
 _LOGO_OPT_BYTES_CACHE: bytes | None = None
-_PDF_LAYOUT_VERSION = "v3_clean_watermark"
+_RGYCSM_LOGO_B64_CACHE: str | None = None
+_RGYCSM_LOGO_OPT_BYTES_CACHE: bytes | None = None
+_PDF_LAYOUT_VERSION = "v4_rgycsm_clean"
+DEFAULT_INVOICE_BASE_SEQUENCE = 69000  # First generated invoice is A69001
 
 VALID_MONTHLY_STATUSES = {
     "PAID",
@@ -88,6 +92,40 @@ def _get_logo_b64() -> str:
         raw = _get_optimized_logo_bytes()
         _LOGO_B64_CACHE = base64.b64encode(raw).decode("ascii") if raw else ""
     return _LOGO_B64_CACHE
+
+
+def _get_optimized_rgycsm_logo_bytes() -> bytes:
+    global _RGYCSM_LOGO_OPT_BYTES_CACHE
+    if _RGYCSM_LOGO_OPT_BYTES_CACHE is None:
+        if _RGYCSM_LOGO_PATH.exists():
+            try:
+                with Image.open(_RGYCSM_LOGO_PATH) as im:
+                    ratio = min(1.0, 360.0 / max(im.size))
+                    new_size = (
+                        max(1, int(im.size[0] * ratio)),
+                        max(1, int(im.size[1] * ratio)),
+                    )
+                    small = im.convert("RGBA").resize(
+                        new_size, Image.Resampling.LANCZOS
+                    )
+                    buf = io.BytesIO()
+                    small.save(buf, format="PNG", optimize=True)
+                    _RGYCSM_LOGO_OPT_BYTES_CACHE = buf.getvalue()
+            except Exception:
+                _RGYCSM_LOGO_OPT_BYTES_CACHE = _RGYCSM_LOGO_PATH.read_bytes()
+        else:
+            _RGYCSM_LOGO_OPT_BYTES_CACHE = b""
+    return _RGYCSM_LOGO_OPT_BYTES_CACHE
+
+
+def _get_rgycsm_logo_b64() -> str:
+    global _RGYCSM_LOGO_B64_CACHE
+    if _RGYCSM_LOGO_B64_CACHE is None:
+        raw = _get_optimized_rgycsm_logo_bytes()
+        _RGYCSM_LOGO_B64_CACHE = (
+            base64.b64encode(raw).decode("ascii") if raw else ""
+        )
+    return _RGYCSM_LOGO_B64_CACHE
 
 
 def _validate_month_year(month_year: str | None) -> str:
@@ -268,12 +306,13 @@ class PaymentService:
         self._messaging = messaging or MessagingGateway(get_settings())
 
     # -------------------------------------------------------------------------
-    # Section 6: Atomic Global Invoice Sequence Generator (A00001..A99999 -> B0001..)
+    # Section 6: Atomic Global Invoice Sequence Generator (Starts at A69001..A99999 -> B0001..)
     # -------------------------------------------------------------------------
     def allocate_invoice_number(self) -> tuple[str, str, int]:
         """Atomically allocate the next global invoice number.
-        - Part A: A00001 through A99999 (5-digit sequence)
+        - Part A starts from A69001 (baseline 69000) through A99999 (5-digit sequence)
         - Part B: Once Part A reaches 99999, transitions automatically to B0001, B0002...
+        Shared across Online (Razorpay) and Admin-recorded payments.
         Never resets across admin logins, never duplicates, never reuses cancelled numbers.
         """
         with _INVOICE_SEQ_LOCK:
@@ -282,7 +321,7 @@ class PaymentService:
             )
             if not counter:
                 series = "A"
-                next_seq = 1
+                next_seq = DEFAULT_INVOICE_BASE_SEQUENCE + 1  # A69001
                 self._db["invoice_counters"].insert_one(
                     {
                         "id": "global_invoice_seq",
@@ -294,6 +333,14 @@ class PaymentService:
             else:
                 curr_series = str(counter.get("series") or "A").upper()
                 curr_seq = int(counter.get("sequence") or 0)
+                is_manual = bool(counter.get("manual_override"))
+                if (
+                    curr_series == "A"
+                    and curr_seq < DEFAULT_INVOICE_BASE_SEQUENCE
+                    and not is_manual
+                ):
+                    curr_seq = DEFAULT_INVOICE_BASE_SEQUENCE
+
                 if curr_series == "A" and curr_seq >= 99999:
                     series = "B"
                     next_seq = 1
@@ -315,7 +362,7 @@ class PaymentService:
             return inv_no, series, next_seq
 
     def set_invoice_counter_state(
-        self, *, series: str = "A", sequence: int = 0
+        self, *, series: str = "A", sequence: int = DEFAULT_INVOICE_BASE_SEQUENCE
     ) -> dict[str, Any]:
         """Set global invoice sequence state (used for administrative migration or testing A99999 -> B0001)."""
         with _INVOICE_SEQ_LOCK:
@@ -327,6 +374,7 @@ class PaymentService:
                         "id": "global_invoice_seq",
                         "series": s_up,
                         "sequence": int(sequence),
+                        "manual_override": True,
                         "updated_at": datetime.now(tz=UTC).isoformat(),
                     }
                 },
@@ -337,9 +385,17 @@ class PaymentService:
     def get_invoice_counter_state(self) -> dict[str, Any]:
         counter = self._db["invoice_counters"].find_one({"id": "global_invoice_seq"})
         if not counter:
-            return {"series": "A", "sequence": 0, "next_preview": "A00001"}
+            next_seq = DEFAULT_INVOICE_BASE_SEQUENCE + 1
+            return {
+                "series": "A",
+                "sequence": DEFAULT_INVOICE_BASE_SEQUENCE,
+                "next_preview": _format_invoice_number("A", next_seq),
+            }
         s_up = str(counter.get("series") or "A").upper()
         seq = int(counter.get("sequence") or 0)
+        is_manual = bool(counter.get("manual_override"))
+        if s_up == "A" and seq < DEFAULT_INVOICE_BASE_SEQUENCE and not is_manual:
+            seq = DEFAULT_INVOICE_BASE_SEQUENCE
         if s_up == "A" and seq >= 99999:
             next_p = "B0001"
         else:
@@ -868,16 +924,22 @@ class PaymentService:
 
         course = student.get("course") or student.get("batch") or "CERT"
         if payment_row.get("status") == "PAID":
+            row_with_inv = self._ensure_invoice_allocated(dict(payment_row))
             return _format_payment_row(
-                dict(payment_row),
+                row_with_inv,
                 student_name=student["name"],
                 course=course,
             )
 
+        prev_status = payment_row.get("status") or "PENDING"
+        prev_amt = float(payment_row.get("amount") or 0)
         inv_no, series, seq = self.allocate_invoice_number()
         now = datetime.now(tz=UTC)
         now_iso = now.isoformat()
         paid_amt = float(payment_row.get("amount") or student.get("monthly_fee", 600))
+        target_month = payment_row.get("month_year") or get_active_month()
+        student_code = student.get("student_id") or str(student["id"])[:8].upper()
+
         updated = self._db["fee_payments"].find_one_and_update(
             {"id": str(payment_row["id"])},
             {
@@ -906,9 +968,38 @@ class PaymentService:
                     "generated_by_role": "SUPER ADMIN",
                     "razorpay_payment_id": razorpay_payment_id,
                     "payment_date": now_iso,
+                    "receipt_pdf_base64": None,
+                    "receipt_pdf_version": None,
                 }
             },
             return_document=ReturnDocument.AFTER,
+        )
+
+        self._record_correction_log(
+            actor=actor,
+            student_name=student.get("name") or "",
+            student_id=student_code,
+            month_year=target_month,
+            previous_status=prev_status,
+            new_status="PAID",
+            previous_amount=prev_amt,
+            new_amount=paid_amt,
+            payment_mode="RAZORPAY",
+            received_by="Razorpay Online Verified",
+            remarks=f"Online Razorpay Payment Verified (Invoice {inv_no} • {razorpay_payment_id})",
+        )
+        self._db["activity_logs"].insert_one(
+            {
+                "id": str(uuid4()),
+                "actor": student.get("name") or actor.full_name or "Student",
+                "actor_admin_id": student_code,
+                "actor_role": actor.role.value,
+                "role": actor.role.value,
+                "action": "ONLINE_RAZORPAY_PAYMENT",
+                "target": f"{student.get('name')} ({student_code} • {target_month})",
+                "details": f"invoice_number={inv_no}, amount={paid_amt}, razorpay_payment_id={razorpay_payment_id}",
+                "created_at": now_iso,
+            }
         )
 
         wa_dispatch = self._dispatch_whatsapp_receipt_for_payment(
@@ -1029,7 +1120,7 @@ class PaymentService:
                 identifier="SUPERADMIN",
                 admin_id="SUPERADMIN",
                 full_name="Avijnan Purkait",
-                email="rgvcsm.kolkata@gmail.com",
+                email="rgycsm.kolkata@gmail.com",
             )
 
             if payment_row.get("status") == "PAID":
@@ -1048,11 +1139,17 @@ class PaymentService:
                     "receipt_pdf_url": wa_dispatch.get("receipt_pdf_url"),
                 }
 
+            prev_status = payment_row.get("status") or "PENDING"
+            prev_amt = float(payment_row.get("amount") or 0)
             inv_no, series, seq = self.allocate_invoice_number()
             now_iso = datetime.now(tz=UTC).isoformat()
             paid_amt = float(
                 payment_row.get("amount") or student.get("monthly_fee", 600)
             )
+            target_month = payment_row.get("month_year") or get_active_month()
+            student_code = student.get("student_id") or payment_row.get("student_id") or ""
+            resolved_rp_id = rp_payment_id or payment_row.get("razorpay_payment_id")
+
             updated = self._db["fee_payments"].find_one_and_update(
                 {"id": str(payment_row["id"])},
                 {
@@ -1079,12 +1176,40 @@ class PaymentService:
                         "generated_by_name": "Avijnan Purkait",
                         "generated_by_admin_id": "SUPERADMIN",
                         "generated_by_role": "SUPER ADMIN",
-                        "razorpay_payment_id": rp_payment_id
-                        or payment_row.get("razorpay_payment_id"),
+                        "razorpay_payment_id": resolved_rp_id,
                         "payment_date": now_iso,
+                        "receipt_pdf_base64": None,
+                        "receipt_pdf_version": None,
                     }
                 },
                 return_document=ReturnDocument.AFTER,
+            )
+
+            self._record_correction_log(
+                actor=webhook_actor,
+                student_name=student.get("name") or "",
+                student_id=student_code,
+                month_year=target_month,
+                previous_status=prev_status,
+                new_status="PAID",
+                previous_amount=prev_amt,
+                new_amount=paid_amt,
+                payment_mode="RAZORPAY",
+                received_by="Razorpay Webhook Verified",
+                remarks=f"Online Razorpay Webhook Verified (Invoice {inv_no} • {resolved_rp_id})",
+            )
+            self._db["activity_logs"].insert_one(
+                {
+                    "id": str(uuid4()),
+                    "actor": student.get("name") or "Razorpay Webhook",
+                    "actor_admin_id": student_code or "RAZORPAY",
+                    "actor_role": "SYSTEM",
+                    "role": "SYSTEM",
+                    "action": "ONLINE_RAZORPAY_WEBHOOK_PAYMENT",
+                    "target": f"{student.get('name')} ({student_code} • {target_month})",
+                    "details": f"invoice_number={inv_no}, amount={paid_amt}, razorpay_payment_id={resolved_rp_id}",
+                    "created_at": now_iso,
+                }
             )
 
             wa_dispatch = self._dispatch_whatsapp_receipt_for_payment(
@@ -1609,17 +1734,19 @@ class PaymentService:
 
         items = []
         for r in rows:
+            r_ensured = self._ensure_invoice_allocated(dict(r))
             s_doc = student_map_by_key.get(
-                r.get("student_key", "")
-            ) or student_map_by_code.get(r.get("student_id", ""), {})
+                r_ensured.get("student_key", "")
+            ) or student_map_by_code.get(r_ensured.get("student_id", ""), {})
             items.append(
                 _format_payment_row(
-                    dict(r),
-                    student_name=s_doc.get("name") or r.get("student_name"),
+                    r_ensured,
+                    student_name=s_doc.get("name") or r_ensured.get("student_name"),
                     course=s_doc.get("course")
                     or s_doc.get("batch")
-                    or r.get("course"),
-                    guardian_name=s_doc.get("parent_name") or r.get("guardian_name"),
+                    or r_ensured.get("course"),
+                    guardian_name=s_doc.get("parent_name")
+                    or r_ensured.get("guardian_name"),
                 )
             )
         return Page.of(items, total, params)
@@ -1631,13 +1758,13 @@ class PaymentService:
         self, actor: CurrentUser | None, payment_id: UUID
     ) -> str:
         """Render the generalized HTML bill in a clean, structured format with:
-        - Official Brightway PNG logo in the header (no mock circular RGVCSM logo)
+        - Official RGYCSM PNG logo (`rgcysm.png`) and Brightway PNG logo in the header
         - Centered diagonal Brightway PNG logo watermark
         - Strict margins that never bleed on screen or A4 print
         - Permanent Administrator Identification (Generated By, Admin ID, Role)
         """
         data = self.get_payment(actor, payment_id)
-        inv_no = data["invoice_number"] or "A00001"
+        inv_no = data["invoice_number"] or "A69001"
         inv_date_str = str(data.get("invoice_date") or "")[:10]
         pay_date_str = str(data.get("payment_date") or inv_date_str)[:10]
         student_name = data["student_name"] or "Student"
@@ -1664,10 +1791,22 @@ class PaymentService:
 
         logo_b64 = _get_logo_b64()
         logo_src = f"data:image/png;base64,{logo_b64}" if logo_b64 else ""
+        rgycsm_b64 = _get_rgycsm_logo_b64()
+        rgycsm_src = f"data:image/png;base64,{rgycsm_b64}" if rgycsm_b64 else ""
+
         header_logo_html = (
-            f'<img src="{logo_src}" alt="Brightway Computer Education" class="brand-logo" />'
-            if logo_src
-            else '<div class="brand-fallback">BRIGHTWAY</div>'
+            '<div style="display:flex;align-items:center;gap:12px;">'
+            + (
+                f'<img src="{rgycsm_src}" alt="RGYCSM" style="width:62px;height:auto;object-fit:contain;" />'
+                if rgycsm_src
+                else ""
+            )
+            + (
+                f'<img src="{logo_src}" alt="Brightway Computer Education" class="brand-logo" />'
+                if logo_src
+                else '<div class="brand-fallback">BRIGHTWAY</div>'
+            )
+            + "</div>"
         )
         watermark_html = (
             f'<div class="watermark-wrap"><img src="{logo_src}" alt="" class="watermark-img" /></div>'
@@ -2018,7 +2157,7 @@ class PaymentService:
           <div>{header_logo_html}</div>
           <div class="academy-info">
             <div class="academy-title">BRIGHTWAY COMPUTER EDUCATION</div>
-            <div class="academy-affil">Affiliated to RGVCSM / RGYCSM • An ISO 9001:2015 Certified Organization</div>
+            <div class="academy-affil">Affiliated to RGYCSM (Rajeev Gandhi Youth Computer Saksharta Mission) • ISO 9001:2015 Certified</div>
             <div class="academy-reg">Registered under the Public Trust Act. 21 Reg. (W.B) Rule 1962/1968 | Vide Reg. No. 01632</div>
             <div class="academy-contact">
               18, Rajdanga Gold Park, Kolkata - 700 107 | Centre Code: WB-631 (Kasba – Nabapally)<br />
@@ -2208,8 +2347,9 @@ class PaymentService:
         pdf.set_fill_color(30, 58, 138)
         pdf.rect(15, 15, 180, 3.2, style="F")
 
-        # 1. Centered Diagonal Brightway PNG Logo Watermark (No RGVCSM circular mock logo)
+        # 1. Centered Diagonal Brightway PNG Logo Watermark
         logo_bytes = _get_optimized_logo_bytes()
+        rgycsm_logo_bytes = _get_optimized_rgycsm_logo_bytes()
         if logo_bytes:
             try:
                 with pdf.local_context(fill_opacity=0.08, stroke_opacity=0.08):
@@ -2218,27 +2358,34 @@ class PaymentService:
             except Exception:
                 pass
 
-        # 2. Header Block (y = 22mm .. 48mm)
+        # 2. Header Block (y = 21mm .. 48mm) with Official RGYCSM Logo + Brightway Logo
+        curr_logo_x = left_x
+        if rgycsm_logo_bytes:
+            try:
+                pdf.image(io.BytesIO(rgycsm_logo_bytes), x=curr_logo_x, y=21.5, w=17)
+                curr_logo_x += 19.5
+            except Exception:
+                pass
         if logo_bytes:
             try:
-                pdf.image(io.BytesIO(logo_bytes), x=left_x, y=22.5, w=42)
+                pdf.image(io.BytesIO(logo_bytes), x=curr_logo_x, y=23.5, w=36)
             except Exception:
                 pass
 
-        hdr_x = left_x + 45.0
-        hdr_w = content_w - 45.0  # 121mm (ends at 188mm)
+        hdr_x = left_x + 57.0
+        hdr_w = content_w - 57.0  # 109mm (ends at 188mm)
         pdf.set_xy(hdr_x, 22)
-        pdf.set_font("Helvetica", "B", 15)
+        pdf.set_font("Helvetica", "B", 14.5)
         pdf.set_text_color(30, 58, 138)
-        pdf.cell(hdr_w, 6.5, "BRIGHTWAY COMPUTER EDUCATION", align="R")
+        pdf.cell(hdr_w, 6.2, "BRIGHTWAY COMPUTER EDUCATION", align="R")
 
-        pdf.set_xy(hdr_x, 28.5)
-        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_xy(hdr_x, 28.2)
+        pdf.set_font("Helvetica", "B", 8.2)
         pdf.set_text_color(51, 65, 85)
         pdf.cell(
             hdr_w,
             4.2,
-            "Affiliated to RGVCSM / RGYCSM  |  ISO 9001:2015 Certified Organization",
+            "Affiliated to RGYCSM  |  An ISO 9001:2015 Certified Organization",
             align="R",
         )
 

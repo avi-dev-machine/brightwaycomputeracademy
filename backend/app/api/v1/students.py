@@ -89,7 +89,7 @@ def list_students(
     "", response_model=ApiResponse[dict[str, Any]], status_code=status.HTTP_201_CREATED
 )
 def create_student(
-    payload: StudentWritePayload, _user: SuperAdminDep, container: ContainerDep
+    payload: StudentWritePayload, _user: AdminDep, container: ContainerDep
 ) -> ApiResponse[dict[str, Any]]:
     return ok(student_service(container).create(payload.model_dump(exclude_none=True)))
 
@@ -106,7 +106,7 @@ def get_my_student_profile(
 @router.post("/me/photo", response_model=ApiResponse[dict[str, Any]])
 @router.put("/me/photo", response_model=ApiResponse[dict[str, Any]])
 async def upload_my_photo(
-    user: SuperAdminDep,
+    user: AdminDep,
     container: ContainerDep,
     file: UploadFile = File(...),
 ) -> ApiResponse[dict[str, Any]]:
@@ -165,7 +165,7 @@ def get_student(
 def update_student(
     student_id: str,
     payload: StudentWritePayload,
-    _user: SuperAdminDep,
+    _user: AdminDep,
     container: ContainerDep,
 ) -> ApiResponse[dict[str, Any]]:
     return ok(
@@ -186,7 +186,7 @@ def delete_student(
 @router.post("/{student_id}/photo", response_model=ApiResponse[dict[str, Any]])
 async def upload_student_photo(
     student_id: str,
-    user: SuperAdminDep,
+    user: AdminDep,
     container: ContainerDep,
     file: UploadFile = File(...),
 ) -> ApiResponse[dict[str, Any]]:

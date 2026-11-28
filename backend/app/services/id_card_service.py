@@ -21,10 +21,13 @@ from uuid import UUID
 from fpdf import FPDF
 from PIL import Image, ImageDraw, ImageOps
 
+from app.config import BACKEND_DIR
 from app.core.errors import NotFoundError
 from app.core.permissions import assert_student_self_or_staff
 from app.core.security import CurrentUser
 from app.integrations.storage import StorageProvider
+
+_RGYCSM_LOGO_PATH = BACKEND_DIR / "app" / "assets" / "rgycsm-logo.png"
 
 
 def _latin1(value: str | None) -> str:
@@ -145,11 +148,18 @@ class IdCardService:
         pdf.set_fill_color(245, 158, 11)
         pdf.rect(0, 14.2, 85.6, 1.3, style="F")
 
+        # Official RGYCSM Logo on Top-Right of Header
+        if _RGYCSM_LOGO_PATH.exists():
+            try:
+                pdf.image(str(_RGYCSM_LOGO_PATH), x=73.5, y=1.3, w=9.2)
+            except Exception:
+                pass
+
         # Academy Header Text + Institute Address
         pdf.set_text_color(255, 255, 255)
         pdf.set_font("Helvetica", "B", 8.2)
         pdf.set_xy(4.0, 1.8)
-        pdf.cell(77.6, 4.0, _latin1("BRIGHTWAY COMPUTER EDUCATION"), align="L")
+        pdf.cell(68.0, 4.0, _latin1("BRIGHTWAY COMPUTER EDUCATION"), align="L")
         pdf.set_font("Helvetica", "B", 5.2)
         pdf.set_text_color(251, 191, 36)
         pdf.set_xy(4.0, 6.0)
@@ -260,6 +270,16 @@ class IdCardService:
         # Header (#1E3A8A) + Gold bar (#F59E0B)
         draw.rectangle((0, 0, w, 160), fill=(30, 58, 138))
         draw.rectangle((0, 160, w, 174), fill=(245, 158, 11))
+
+        if _RGYCSM_LOGO_PATH.exists():
+            try:
+                with Image.open(_RGYCSM_LOGO_PATH) as rg_im:
+                    rg_fit = ImageOps.contain(rg_im.convert("RGBA"), (110, 130))
+                    bg_box = Image.new("RGBA", rg_fit.size, (255, 255, 255, 255))
+                    bg_box.alpha_composite(rg_fit)
+                    card.paste(bg_box.convert("RGB"), (w - 148, 15))
+            except Exception:
+                pass
 
         draw.text((48, 28), "BRIGHTWAY COMPUTER EDUCATION", fill=(255, 255, 255))
         draw.text(

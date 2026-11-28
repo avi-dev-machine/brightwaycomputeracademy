@@ -41,7 +41,7 @@ DEFAULT_SYSTEM_SETTINGS: dict[str, Any] = {
     "institute_name": "BRIGHTWAY COMPUTER EDUCATION",
     "institute_address": "18, Rajdanga Gold Park, Kolkata - 700 107 | Centre Code: WB-631 (Kasba - Nabapally)",
     "institute_phone": "+91 8013554924",
-    "rgycsm_affiliation": "Affiliated to RGVCSM / RGYCSM (rgycsm.org) • An ISO 9001:2015 Certified Organization",
+    "rgycsm_affiliation": "Affiliated to RGYCSM (rgycsm.org) • An ISO 9001:2015 Certified Organization",
 }
 
 
@@ -208,7 +208,7 @@ class ManagementService:
             "full_name": full_name,
             "display_name": full_name,
             "email": r.get("email")
-            or ("rgvcsm.kolkata@gmail.com" if is_super else f"{adm_id.lower()}@brightway.edu.in"),
+            or ("rgycsm.kolkata@gmail.com" if is_super else f"{adm_id.lower()}@brightway.edu.in"),
             "contact_number": r.get("contact_number") or "",
             "role": role_val,
             "role_label": "SUPER ADMIN" if is_super else "FEE ADMIN",
@@ -1375,7 +1375,7 @@ class ManagementService:
             defaults = [
                 {
                     "id": str(uuid4()),
-                    "title": "RGVCSM Annual Certificate Convocation",
+                    "title": "RGYCSM Annual Certificate Convocation",
                     "year": 2026,
                     "description": "Official diploma and certificate distribution ceremony at Brightway Computer Education.",
                     "visible_to_students": True,

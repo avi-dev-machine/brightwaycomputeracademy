@@ -437,7 +437,7 @@ def export_payment_history_sheet(
 
 
 # -----------------------------------------------------------------------------
-# 3. Student CRUD — SUPER_ADMIN ONLY
+# 3. Student CRUD — Create & Edit Accessible to SUPER_ADMIN and ADMIN (Fee Admin); Delete SUPER_ADMIN only
 # -----------------------------------------------------------------------------
 @router.post(
     "/students",
@@ -446,7 +446,7 @@ def export_payment_history_sheet(
 )
 def admin_create_student(
     payload: StudentWritePayload,
-    user: SuperAdminDep,
+    user: AdminDep,
     container: ContainerDep,
 ) -> ApiResponse[dict[str, Any]]:
     res = student_service(container).create(payload.model_dump(exclude_none=True))
@@ -461,7 +461,7 @@ def admin_create_student(
 def admin_update_student(
     student_id: str,
     payload: StudentWritePayload,
-    user: SuperAdminDep,
+    user: AdminDep,
     container: ContainerDep,
 ) -> ApiResponse[dict[str, Any]]:
     res = student_service(container).update(

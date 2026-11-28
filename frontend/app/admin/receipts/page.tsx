@@ -47,6 +47,18 @@ export default function AdminInvoicesPage() {
   const [page, setPage] = useState(1);
   const [monthFilter, setMonthFilter] = useState("");
 
+  const { data: invCounter } = useQuery<{
+    series: string;
+    sequence: number;
+    next_preview: string;
+  }>({
+    queryKey: ["admin", "invoice-counter"],
+    queryFn: () =>
+      api.get<{ series: string; sequence: number; next_preview: string }>(
+        "/v1/payments/invoice-counter"
+      ),
+  });
+
   const { data, isLoading } = useQuery<PaginatedInvoices>({
     queryKey: ["admin", "invoices-list", page, monthFilter],
     queryFn: () =>
@@ -70,15 +82,21 @@ export default function AdminInvoicesPage() {
     <div className="space-y-6">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <FileText className="h-5 w-5 text-[#1E3A8A]" />
             <h1 className="font-display text-2xl font-extrabold text-slate-900">
               Official Invoices &amp; Payment Receipts ({meta.total})
             </h1>
+            {invCounter && (
+              <span className="rounded-full bg-blue-50 border border-blue-200 px-3 py-0.5 font-mono text-xs font-extrabold text-[#1E3A8A]">
+                Next Invoice: {invCounter.next_preview}
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Sequential invoices (A00001..A99999 → B0001+) permanently linked to
-            their issuing administrator. View, print, or download PDF copies.
+            Unified global invoice sequence (starting from A69001 → A99999 →
+            B0001+) automatically incremented by both Online Razorpay payments
+            and Admin-recorded payments.
           </p>
         </div>
 

@@ -195,6 +195,32 @@ def init_pool(settings: Settings | None = None) -> Any:
                 if not fa_doc.get("password_hash"):
                     fa_updates["password_hash"] = hash_password("Brightway@Fees2026!")
                 db["admins"].update_one({"id": str(fa_doc["id"])}, {"$set": fa_updates})
+
+            # Ensure global invoice counter starts from A69001 (baseline sequence 69000)
+            inv_counter = db["invoice_counters"].find_one({"id": "global_invoice_seq"})
+            if not inv_counter:
+                db["invoice_counters"].insert_one(
+                    {
+                        "id": "global_invoice_seq",
+                        "series": "A",
+                        "sequence": 69000,
+                        "updated_at": datetime.now(tz=UTC).isoformat(),
+                    }
+                )
+            elif (
+                str(inv_counter.get("series") or "A").upper() == "A"
+                and int(inv_counter.get("sequence") or 0) < 69000
+            ):
+                db["invoice_counters"].update_one(
+                    {"id": "global_invoice_seq"},
+                    {
+                        "$set": {
+                            "series": "A",
+                            "sequence": 69000,
+                            "updated_at": datetime.now(tz=UTC).isoformat(),
+                        }
+                    },
+                )
     except Exception as exc:
         logger.warning("Auto-seed check warning: %s", exc)
     return db
