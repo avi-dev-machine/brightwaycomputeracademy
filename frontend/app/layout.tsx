@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import {
+  Sora,
   Inter,
   JetBrains_Mono,
   Geist,
@@ -7,23 +8,32 @@ import {
   Instrument_Serif,
 } from "next/font/google";
 import { Providers } from "@/providers";
+import SmoothScroll from "@/components/SmoothScroll";
 import "./globals.css";
 
-/** Primary interface typeface: Inter — engineered for computer screens. */
+/** Headings typeface: Sora 600, tight tracking. */
+const sora = Sora({
+  variable: "--font-sora",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  display: "swap",
+});
+
+/** Body typeface: Inter 400/500/600. */
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
   display: "swap",
 });
 
-/** Dedicated technical & code monospace typeface: JetBrains Mono. */
+/** Tiny labels only (e.g. ASC WB-631): JetBrains Mono. */
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   subsets: ["latin"],
   display: "swap",
 });
 
-/** Retained variables for existing internal dashboards. */
+/** Retained variables for internal admin/student portals. */
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -45,14 +55,14 @@ export const metadata: Metadata = {
   title: {
     template: "%s | Brightway Computer Education",
     default:
-      "Brightway Computer Education — Authorized RGYCSM Institution (WB-631)",
+      "Brightway Computer Education — RGYCSM Certified Computer Courses in Kolkata",
   },
   description:
-    "Authorized RGYCSM computer education institution (ASC Centre WB-631, ISO 9001:2015 Certified) at 18, Rajdanga Gold Park, Kolkata – 700 107. Practical 1:1 laboratory instruction, verified national certification, and digital student portal.",
+    "Learn Tally Prime with GST, Graphic DTP, Python, and Office Automation hands-on at your own 1:1 computer in Rajdanga Gold Park, Kolkata. Affiliated with RGYCSM (ASC WB-631, ISO 9001:2015).",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#08090B",
+  themeColor: "#06080C",
 };
 
 export default function RootLayout({
@@ -63,19 +73,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-theme="dark"
-      suppressHydrationWarning
-      className={`${inter.variable} ${jetbrainsMono.variable} ${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} h-full antialiased`}
+      className={`${sora.variable} ${inter.variable} ${jetbrainsMono.variable} ${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} h-full antialiased`}
     >
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var s=localStorage.getItem("bw_theme");var t=s||(window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`,
-          }}
-        />
-      </head>
       <body className="min-h-full flex flex-col bg-white text-ink font-sans">
-        <Providers>{children}</Providers>
+        <Providers>
+          <SmoothScroll>{children}</SmoothScroll>
+        </Providers>
       </body>
     </html>
   );

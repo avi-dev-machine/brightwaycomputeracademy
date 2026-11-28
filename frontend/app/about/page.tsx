@@ -1,4 +1,6 @@
 import Link from "next/link";
+import MeshBackground from "@/components/MeshBackground";
+import Reveal from "@/components/Reveal";
 import {
   PublicHeader,
   GOOGLE_MAPS_URL,
@@ -17,54 +19,37 @@ import {
 
 export default function AboutPage() {
   return (
-    <div className="bw-shell flex min-h-screen flex-col font-sans">
+    <div className="bw-mesh-page relative flex min-h-screen flex-col font-sans">
+      <MeshBackground />
       <PublicHeader />
 
-      <main className="flex-1">
-        <section className="bw-hairline-b py-14 sm:py-16">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-3">
-            <p
-              className="font-mono text-xs uppercase tracking-wider"
-              style={{ color: "var(--bw-text-muted)" }}
-            >
-              INSTITUTIONAL CHARTER · AFFILIATED TO RGYCSM (WB-631)
-            </p>
-            <h1
-              className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em]"
-              style={{ color: "var(--bw-text)" }}
-            >
-              About Brightway Computer Education
-            </h1>
-            <p
-              className="text-sm max-w-2xl leading-relaxed"
-              style={{ color: "var(--bw-text-secondary)" }}
-            >
-              An authorized training centre of Rajiv Gandhi Youth Computer
-              Saksharta Mission (RGYCSM), dedicated to delivering practical,
-              career-focused computer education in Kolkata.
-            </p>
-          </div>
-        </section>
+      <main className="relative z-10 flex-1 pt-28 pb-20">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 space-y-10">
+          <Reveal>
+            <div className="space-y-3">
+              <span className="font-mono text-xs uppercase tracking-wider text-[var(--cyan)]">
+                Affiliated to RGYCSM · ASC WB-631
+              </span>
+              <h1 className="font-sora text-3xl sm:text-5xl font-semibold tracking-[-0.025em] text-[var(--text)]">
+                About Brightway Computer Education
+              </h1>
+              <p className="text-base text-[var(--muted)] max-w-2xl leading-relaxed">
+                An authorised computer training centre in Rajdanga Gold Park,
+                Kolkata, dedicated to 1:1 practical lab learning and
+                government-recognised RGYCSM certification.
+              </p>
+            </div>
+          </Reveal>
 
-        <section className="py-12 sm:py-16">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-10">
-            {/* Affiliation Spotlight */}
-            <div className="bw-card rounded-xl p-6 sm:p-8 space-y-5">
-              <div
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5"
-                style={{ borderBottom: "1px solid var(--bw-border)" }}
-              >
+          {/* Affiliation Spotlight */}
+          <Reveal>
+            <div className="glass p-6 sm:p-8 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[var(--glass-brd)]">
                 <div>
-                  <span
-                    className="font-mono text-xs uppercase tracking-wider"
-                    style={{ color: "var(--bw-accent)" }}
-                  >
-                    Official National Affiliation
+                  <span className="font-mono text-xs text-[var(--cyan)]">
+                    NATIONAL AFFILIATION
                   </span>
-                  <h2
-                    className="text-xl sm:text-2xl font-semibold mt-1"
-                    style={{ color: "var(--bw-text)" }}
-                  >
+                  <h2 className="font-sora text-xl sm:text-2xl font-semibold text-[var(--text)] mt-1">
                     Rajiv Gandhi Youth Computer Saksharta Mission (RGYCSM)
                   </h2>
                 </div>
@@ -72,209 +57,131 @@ export default function AboutPage() {
                   href={RGYCSM_COURSES_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md px-4 py-2.5 text-xs font-medium text-white transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: "var(--bw-accent)" }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cyan)] px-5 py-2.5 text-xs font-semibold text-[#06080C]"
                 >
                   <span>Verify on rgycsm.org</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </a>
               </div>
 
-              <p
-                className="text-xs sm:text-sm leading-relaxed"
-                style={{ color: "var(--bw-text-secondary)" }}
-              >
-                <strong style={{ color: "var(--bw-text)" }}>
-                  Brightway Computer Education
-                </strong>{" "}
-                conducts certified diploma and certificate programs under the
-                curriculum of{" "}
-                <strong style={{ color: "var(--bw-text)" }}>
-                  Rajiv Gandhi Youth Computer Saksharta Mission (RGYCSM)
-                </strong>
-                . Our programs — including ADOAP (Advance Diploma in Office
-                Accounting &amp; Publishing), DCAE (Diploma in Computer
-                Accounting Expert), DDTP (Diploma in Desktop Publishing), and
-                RCIT — equip learners with verifiable credentials for public and
-                private sector careers.
+              <p className="text-sm text-[var(--muted)] leading-relaxed">
+                Brightway Computer Education conducts certified diploma and
+                certificate courses under the curriculum of Rajiv Gandhi Youth
+                Computer Saksharta Mission (RGYCSM, ISO 9001:2015 Certified).
+                Our flagship programs — ADOAP, DCAE, DDTP, and RCIT — prepare
+                students for practical careers with verifiable certificates.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
                 {[
-                  "Nationally Recognized RGYCSM Certificates",
+                  "Nationally Recognised RGYCSM Certificates",
                   "1:1 Practical Laboratory Workstations",
-                  "Digital ID Cards & Online Razorpay Fee Desk",
+                  "Online Fee Receipts & Digital ID Card",
                 ].map((feat) => (
                   <div
                     key={feat}
-                    className="flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-xs font-medium"
-                    style={{
-                      backgroundColor: "var(--bw-elevated)",
-                      border: "1px solid var(--bw-border)",
-                      color: "var(--bw-text)",
-                    }}
+                    className="flex items-center gap-2 rounded-xl bg-white/[0.04] border border-[var(--glass-brd)] px-3.5 py-2.5 text-xs font-medium text-[var(--text)]"
                   >
-                    <CheckCircle2
-                      className="h-4 w-4 shrink-0"
-                      style={{ color: "var(--bw-accent)" }}
-                    />
+                    <CheckCircle2 className="h-4 w-4 text-[var(--cyan)] shrink-0" />
                     <span>{feat}</span>
                   </div>
                 ))}
               </div>
             </div>
+          </Reveal>
 
-            {/* Mission & Vision */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="bw-card rounded-xl p-6 space-y-3">
-                <div
-                  className="flex h-10 w-10 items-center justify-center rounded-lg"
-                  style={{
-                    backgroundColor: "var(--bw-accent-subtle)",
-                    color: "var(--bw-accent)",
-                  }}
-                >
+          {/* Mission & Vision */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Reveal>
+              <div className="glass h-full p-6 sm:p-7 space-y-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--cyan)]/15 text-[var(--cyan)]">
                   <Target className="h-5 w-5" />
                 </div>
-                <h3
-                  className="text-base font-semibold"
-                  style={{ color: "var(--bw-text)" }}
-                >
+                <h3 className="font-sora text-lg font-semibold text-[var(--text)]">
                   Our Mission
                 </h3>
-                <p
-                  className="text-xs sm:text-sm leading-relaxed"
-                  style={{ color: "var(--bw-text-secondary)" }}
-                >
+                <p className="text-sm text-[var(--muted)] leading-relaxed">
                   To empower youth and school learners with practical computer
-                  proficiency, financial accounting mastery (Tally Prime with
-                  GST), graphic publishing, and modern programming skills.
+                  fluency, Tally Prime with GST accounting, graphic publishing,
+                  and modern programming skills.
                 </p>
               </div>
+            </Reveal>
 
-              <div className="bw-card rounded-xl p-6 space-y-3">
-                <div
-                  className="flex h-10 w-10 items-center justify-center rounded-lg"
-                  style={{
-                    backgroundColor: "var(--bw-accent-subtle)",
-                    color: "var(--bw-accent)",
-                  }}
-                >
+            <Reveal delay={0.06}>
+              <div className="glass h-full p-6 sm:p-7 space-y-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--cyan)]/15 text-[var(--cyan)]">
                   <Shield className="h-5 w-5" />
                 </div>
-                <h3
-                  className="text-base font-semibold"
-                  style={{ color: "var(--bw-text)" }}
-                >
-                  Our Vision
+                <h3 className="font-sora text-lg font-semibold text-[var(--text)]">
+                  Our Commitment
                 </h3>
-                <p
-                  className="text-xs sm:text-sm leading-relaxed"
-                  style={{ color: "var(--bw-text-secondary)" }}
-                >
-                  To remain the most trusted computer education institution in
-                  the region through 100% practical training, transparent
-                  digital fee records, and authoritative RGYCSM certifications.
+                <p className="text-sm text-[var(--muted)] leading-relaxed">
+                  To provide 100% hands-on workstation practice, transparent
+                  digital fee receipts, and recognised RGYCSM diplomas.
                 </p>
               </div>
-            </div>
+            </Reveal>
+          </div>
 
-            {/* Core Values & Location CTA */}
-            <div className="bw-card rounded-xl p-6 sm:p-8 space-y-6">
-              <h2
-                className="text-xl font-semibold"
-                style={{ color: "var(--bw-text)" }}
-              >
-                Institutional Standards
-              </h2>
+          {/* Core Strengths */}
+          <Reveal>
+            <div className="glass p-6 sm:p-8 space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                 <div>
-                  <div
-                    className="flex items-center gap-2 font-semibold text-sm mb-2"
-                    style={{ color: "var(--bw-text)" }}
-                  >
-                    <BookOpen
-                      className="h-4 w-4"
-                      style={{ color: "var(--bw-accent)" }}
-                    />
-                    Hands-On Laboratory First
+                  <div className="flex items-center gap-2 font-sora font-semibold text-sm text-[var(--text)] mb-2">
+                    <BookOpen className="h-4 w-4 text-[var(--cyan)]" />
+                    1:1 Lab Practice
                   </div>
-                  <p
-                    className="text-xs leading-relaxed"
-                    style={{ color: "var(--bw-text-secondary)" }}
-                  >
-                    Every theoretical concept is paired with immediate practical
-                    execution on individual computer systems.
+                  <p className="text-xs text-[var(--muted)] leading-relaxed">
+                    Every concept is practised immediately on your own computer.
                   </p>
                 </div>
 
                 <div>
-                  <div
-                    className="flex items-center gap-2 font-semibold text-sm mb-2"
-                    style={{ color: "var(--bw-text)" }}
-                  >
-                    <Users
-                      className="h-4 w-4"
-                      style={{ color: "var(--bw-accent)" }}
-                    />
-                    Experienced Faculty
+                  <div className="flex items-center gap-2 font-sora font-semibold text-sm text-[var(--text)] mb-2">
+                    <Users className="h-4 w-4 text-[var(--cyan)]" />
+                    Personal Faculty Guidance
                   </div>
-                  <p
-                    className="text-xs leading-relaxed"
-                    style={{ color: "var(--bw-text-secondary)" }}
-                  >
-                    Structured batch timings with personal mentorship for both
-                    RGYCSM diploma students and Class IV–XII board students.
+                  <p className="text-xs text-[var(--muted)] leading-relaxed">
+                    Small morning and evening batches for diploma and Class
+                    IV–XII students.
                   </p>
                 </div>
 
                 <div>
-                  <div
-                    className="flex items-center gap-2 font-semibold text-sm mb-2"
-                    style={{ color: "var(--bw-text)" }}
-                  >
-                    <Shield
-                      className="h-4 w-4"
-                      style={{ color: "var(--bw-accent)" }}
-                    />
+                  <div className="flex items-center gap-2 font-sora font-semibold text-sm text-[var(--text)] mb-2">
+                    <Shield className="h-4 w-4 text-[var(--cyan)]" />
                     Digital Student Portal
                   </div>
-                  <p
-                    className="text-xs leading-relaxed"
-                    style={{ color: "var(--bw-text-secondary)" }}
-                  >
-                    Every student receives an online account for instant Digital
-                    ID Card download and Razorpay tuition fee payment.
+                  <p className="text-xs text-[var(--muted)] leading-relaxed">
+                    Online Razorpay tuition payments, PDF invoices, and digital
+                    ID cards.
                   </p>
                 </div>
               </div>
 
-              <div
-                className="pt-5 flex flex-wrap items-center justify-between gap-4"
-                style={{ borderTop: "1px solid var(--bw-border)" }}
-              >
+              <div className="pt-5 border-t border-[var(--glass-brd)] flex flex-wrap items-center justify-between gap-4">
                 <a
                   href={GOOGLE_MAPS_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="bw-card inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-xs font-medium"
-                  style={{ color: "var(--bw-text)" }}
+                  className="inline-flex items-center gap-2 rounded-full border border-[var(--glass-brd)] bg-white/[0.04] px-5 py-2.5 text-xs font-medium text-[var(--text)]"
                 >
-                  <MapPin className="h-4 w-4" />
+                  <MapPin className="h-4 w-4 text-[var(--cyan)]" />
                   <span>Locate Campus on Google Maps</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </a>
                 <Link
-                  href="/login"
-                  className="inline-flex items-center gap-2 rounded-md px-5 py-2.5 text-xs font-medium text-white"
-                  style={{ backgroundColor: "var(--bw-accent)" }}
+                  href="/admissions"
+                  className="inline-flex items-center gap-2 rounded-full bg-[var(--cyan)] px-6 py-2.5 text-xs font-semibold text-[#06080C]"
                 >
-                  <span>Student Portal Sign In</span>
+                  <span>Apply for Admission</span>
                 </Link>
               </div>
             </div>
-          </div>
-        </section>
+          </Reveal>
+        </div>
       </main>
 
       <PublicFooter />

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import MeshBackground from "@/components/MeshBackground";
+import Reveal from "@/components/Reveal";
 import {
   PublicHeader,
   GOOGLE_MAPS_URL,
@@ -16,221 +18,127 @@ import {
 
 export default function ContactPage() {
   return (
-    <div className="bw-shell flex min-h-screen flex-col font-sans">
+    <div className="bw-mesh-page relative flex min-h-screen flex-col font-sans">
+      <MeshBackground />
       <PublicHeader />
 
-      <main className="flex-1">
-        <section className="bw-hairline-b py-14 sm:py-16">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-3">
-            <p
-              className="font-mono text-xs uppercase tracking-wider"
-              style={{ color: "var(--bw-text-muted)" }}
-            >
-              CAMPUS DIRECTORY · KOLKATA 700107
-            </p>
-            <h1
-              className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em]"
-              style={{ color: "var(--bw-text)" }}
-            >
-              Campus Location &amp; Laboratory Hours
-            </h1>
-            <p
-              className="text-sm max-w-2xl leading-relaxed"
-              style={{ color: "var(--bw-text-secondary)" }}
-            >
-              Visit our Rajdanga Gold Park campus for RGYCSM course admissions,
-              practical laboratory sessions, certificate distribution, and
-              student portal assistance.
-            </p>
-          </div>
-        </section>
+      <main className="relative z-10 flex-1 pt-28 pb-20">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 space-y-10">
+          <Reveal>
+            <div className="space-y-3">
+              <span className="font-mono text-xs uppercase tracking-wider text-[var(--cyan)]">
+                Rajdanga Gold Park · Kolkata 700107
+              </span>
+              <h1 className="font-sora text-3xl sm:text-5xl font-semibold tracking-[-0.025em] text-[var(--text)]">
+                Visit Our Campus
+              </h1>
+              <p className="text-base text-[var(--muted)] max-w-2xl leading-relaxed">
+                Visit our computer lab for course counselling, batch timings,
+                certificate collection, and offline admission support.
+              </p>
+            </div>
+          </Reveal>
 
-        <section className="py-12 sm:py-16">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
-              {/* Left Column: Details */}
-              <div className="bw-card rounded-xl p-7 flex flex-col justify-between space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+            <Reveal>
+              <div className="glass h-full p-7 flex flex-col justify-between space-y-6">
                 <div className="space-y-6">
                   <div>
-                    <span
-                      className="font-mono text-xs uppercase tracking-wider"
-                      style={{ color: "var(--bw-accent)" }}
-                    >
-                      Authorized Study Centre WB-631
+                    <span className="font-mono text-xs text-[var(--cyan)]">
+                      ASC WB-631
                     </span>
-                    <h2
-                      className="text-xl sm:text-2xl font-semibold mt-1"
-                      style={{ color: "var(--bw-text)" }}
-                    >
+                    <h2 className="font-sora text-xl sm:text-2xl font-semibold text-[var(--text)] mt-1">
                       Brightway Computer Education
                     </h2>
                   </div>
 
                   <div className="flex items-start gap-3.5">
-                    <div
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
-                      style={{
-                        backgroundColor: "var(--bw-accent-subtle)",
-                        color: "var(--bw-accent)",
-                      }}
-                    >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--cyan)]/15 text-[var(--cyan)]">
                       <MapPin className="h-4 w-4" />
                     </div>
                     <div>
-                      <p
-                        className="text-xs font-semibold"
-                        style={{ color: "var(--bw-text)" }}
-                      >
-                        Campus Address
+                      <p className="font-sora text-xs font-semibold text-[var(--text)]">
+                        Address
                       </p>
-                      <p
-                        className="text-xs mt-0.5 leading-relaxed"
-                        style={{ color: "var(--bw-text-secondary)" }}
-                      >
+                      <p className="text-sm text-[var(--muted)] mt-0.5">
                         18, Rajdanga Gold Park, Kolkata – 700 107
                       </p>
-                      <a
-                        href={GOOGLE_MAPS_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium hover:underline"
-                        style={{ color: "var(--bw-accent)" }}
-                      >
-                        <span>Open in Google Maps</span>
-                        <ArrowUpRight className="h-3 w-3" />
-                      </a>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-3.5">
-                    <div
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
-                      style={{
-                        backgroundColor: "var(--bw-accent-subtle)",
-                        color: "var(--bw-accent)",
-                      }}
-                    >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--cyan)]/15 text-[var(--cyan)]">
                       <Phone className="h-4 w-4" />
                     </div>
                     <div>
-                      <p
-                        className="text-xs font-semibold"
-                        style={{ color: "var(--bw-text)" }}
-                      >
-                        Admissions &amp; Desk Contact
+                      <p className="font-sora text-xs font-semibold text-[var(--text)]">
+                        Phone &amp; WhatsApp
                       </p>
-                      <p
-                        className="text-xs font-mono mt-0.5"
-                        style={{ color: "var(--bw-text-secondary)" }}
-                      >
+                      <p className="text-sm text-[var(--muted)] mt-0.5">
                         +91 8013554924
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-3.5">
-                    <div
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
-                      style={{
-                        backgroundColor: "var(--bw-accent-subtle)",
-                        color: "var(--bw-accent)",
-                      }}
-                    >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--cyan)]/15 text-[var(--cyan)]">
                       <Clock className="h-4 w-4" />
                     </div>
                     <div>
-                      <p
-                        className="text-xs font-semibold"
-                        style={{ color: "var(--bw-text)" }}
-                      >
-                        Laboratory &amp; Office Schedule
+                      <p className="font-sora text-xs font-semibold text-[var(--text)]">
+                        Lab Timings
                       </p>
-                      <p
-                        className="text-xs mt-0.5"
-                        style={{ color: "var(--bw-text-secondary)" }}
-                      >
-                        Monday – Saturday · Morning &amp; Evening Practical
-                        Batches
+                      <p className="text-sm text-[var(--muted)] mt-0.5">
+                        Monday – Saturday · Morning &amp; Evening Batches
                       </p>
                     </div>
                   </div>
                 </div>
 
-                <div
-                  className="pt-5 flex flex-wrap gap-3"
-                  style={{ borderTop: "1px solid var(--bw-border)" }}
-                >
+                <div className="pt-5 border-t border-[var(--glass-brd)] flex flex-wrap gap-3">
                   <a
                     href={GOOGLE_MAPS_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-xs font-medium text-white"
-                    style={{ backgroundColor: "var(--bw-accent)" }}
+                    className="inline-flex items-center gap-2 rounded-full bg-[var(--cyan)] px-5 py-2.5 text-xs font-semibold text-[#06080C]"
                   >
                     <Navigation className="h-3.5 w-3.5" />
-                    <span>Launch Google Maps</span>
+                    <span>Open in Google Maps</span>
                   </a>
                   <Link
                     href="/admissions"
-                    className="bw-card inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-xs font-medium"
-                    style={{ color: "var(--bw-text)" }}
+                    className="glass !rounded-full inline-flex items-center gap-2 px-5 py-2.5 text-xs font-medium text-[var(--text)]"
                   >
                     <span>Online Admission Form</span>
                   </Link>
                 </div>
               </div>
+            </Reveal>
 
-              {/* Right Column: Direct Navigation Card */}
-              <div className="bw-card rounded-xl p-7 flex flex-col justify-between space-y-6">
-                <div className="space-y-3">
-                  <span
-                    className="font-mono text-xs uppercase tracking-wider"
-                    style={{ color: "var(--bw-text-muted)" }}
-                  >
-                    GEOLOCATION &amp; TRANSIT
+            <Reveal delay={0.06}>
+              <div className="glass h-full p-7 flex flex-col justify-between space-y-6">
+                <div className="space-y-2">
+                  <span className="font-mono text-xs text-[var(--cyan)]">
+                    DIRECTIONS
                   </span>
-                  <h3
-                    className="text-xl font-semibold"
-                    style={{ color: "var(--bw-text)" }}
-                  >
-                    Direct Navigation to Campus
+                  <h3 className="font-sora text-xl font-semibold text-[var(--text)]">
+                    Find Us on Google Maps
                   </h3>
-                  <p
-                    className="text-xs sm:text-sm leading-relaxed"
-                    style={{ color: "var(--bw-text-secondary)" }}
-                  >
-                    Use our verified Google Maps pin for turn-by-turn directions
-                    to 18, Rajdanga Gold Park, Kolkata – 700 107.
+                  <p className="text-sm text-[var(--muted)] leading-relaxed">
+                    Open our verified Google Maps pin for turn-by-turn
+                    directions to 18, Rajdanga Gold Park, Kolkata – 700 107.
                   </p>
                 </div>
 
-                <div
-                  className="rounded-xl p-6 text-center space-y-4"
-                  style={{
-                    backgroundColor: "var(--bw-elevated)",
-                    border: "1px solid var(--bw-border)",
-                  }}
-                >
-                  <div
-                    className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg"
-                    style={{
-                      backgroundColor: "var(--bw-accent-subtle)",
-                      color: "var(--bw-accent)",
-                    }}
-                  >
+                <div className="rounded-2xl bg-white/[0.04] border border-[var(--glass-brd)] p-6 text-center space-y-4">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--cyan)]/15 text-[var(--cyan)]">
                     <MapPin className="h-6 w-6" />
                   </div>
                   <div>
-                    <p
-                      className="font-semibold text-sm"
-                      style={{ color: "var(--bw-text)" }}
-                    >
+                    <p className="font-sora font-semibold text-sm text-[var(--text)]">
                       Brightway Computer Education
                     </p>
-                    <p
-                      className="text-xs mt-0.5"
-                      style={{ color: "var(--bw-text-secondary)" }}
-                    >
+                    <p className="text-xs text-[var(--muted)] mt-0.5">
                       18, Rajdanga Gold Park, Kolkata – 700 107
                     </p>
                   </div>
@@ -238,27 +146,20 @@ export default function ContactPage() {
                     href={GOOGLE_MAPS_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 w-full rounded-md py-3 px-5 text-xs font-medium text-white transition-opacity hover:opacity-90"
-                    style={{ backgroundColor: "var(--bw-accent)" }}
+                    className="inline-flex items-center justify-center gap-2 w-full rounded-full bg-[var(--cyan)] py-3 px-5 text-xs font-semibold text-[#06080C]"
                   >
                     <Navigation className="h-3.5 w-3.5" />
-                    <span>Open Directions in Google Maps</span>
+                    <span>Launch Google Maps Directions</span>
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </a>
                 </div>
 
-                <div
-                  className="flex items-center justify-between text-xs pt-3"
-                  style={{
-                    borderTop: "1px solid var(--bw-border)",
-                    color: "var(--bw-text-muted)",
-                  }}
-                >
+                <div className="flex items-center justify-between text-xs text-[var(--muted)] pt-3 border-t border-[var(--glass-brd)]">
                   <a
                     href={RGYCSM_COURSES_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 hover:underline"
+                    className="inline-flex items-center gap-1.5 hover:text-[var(--cyan)]"
                   >
                     <BookOpen className="h-3.5 w-3.5" />
                     <span>RGYCSM Registry (rgycsm.org)</span>
@@ -266,9 +167,9 @@ export default function ContactPage() {
                   <span className="font-mono">ISO 9001:2015</span>
                 </div>
               </div>
-            </div>
+            </Reveal>
           </div>
-        </section>
+        </div>
       </main>
 
       <PublicFooter />
