@@ -45,13 +45,13 @@ export function PublicHeader() {
 
   return (
     <header
-      className="sticky top-0 z-40 w-full backdrop-blur-md transition-colors duration-200"
+      className="sticky top-0 z-40 w-full backdrop-blur-xl transition-colors duration-200"
       style={{
-        backgroundColor: "var(--bw-nav-bg, rgba(8, 9, 11, 0.86))",
+        backgroundColor: "var(--bw-nav-bg, rgba(8, 9, 11, 0.88))",
         borderBottom: "1px solid var(--bw-border, rgba(255, 255, 255, 0.08))",
       }}
     >
-      {/* Subtle Top Institutional Bar */}
+      {/* Top Institutional Affiliation Bar */}
       <div
         className="text-[11px] py-1.5 px-4"
         style={{
@@ -60,18 +60,25 @@ export function PublicHeader() {
         }}
       >
         <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-[10px] tracking-wider uppercase px-2 py-0.5 rounded border border-current/15">
-              ASC Centre WB-631
+          <div className="flex items-center gap-2.5">
+            <span
+              className="font-mono text-[10px] tracking-wider uppercase px-2 py-0.5 rounded whitespace-nowrap"
+              style={{
+                border: "1px solid rgba(79, 110, 247, 0.35)",
+                backgroundColor: "rgba(79, 110, 247, 0.1)",
+                color: "var(--bw-text, #F5F5F5)",
+              }}
+            >
+              ASC CENTRE WB-631
             </span>
-            <span className="hidden sm:inline">
+            <span className="hidden sm:inline truncate">
               Affiliated to Rajiv Gandhi Youth Computer Saksharta Mission
               (RGYCSM) · ISO 9001:2015 Certified
             </span>
             <span className="sm:hidden">RGYCSM Affiliated · ISO 9001:2015</span>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 whitespace-nowrap">
             <a
               href={RGYCSM_COURSES_URL}
               target="_blank"
@@ -87,78 +94,99 @@ export function PublicHeader() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 hover:opacity-100 opacity-85 transition-opacity"
             >
-              <MapPin className="h-3 w-3" />
+              <MapPin className="h-3 w-3 text-[#4F6EF7]" />
               <span>18, Rajdanga Gold Park, Kolkata 700107</span>
             </a>
           </div>
         </div>
       </div>
 
-      {/* Main Navigation Row */}
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Brand Identity */}
-        <Link href="/" className="flex items-center gap-3 group">
-          <div className="flex items-center gap-2">
+      {/* Main Navigation Row — Single-Line Precision Layout (No Wrapping) */}
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        {/* Left: Brand Identity */}
+        <Link href="/" className="flex items-center gap-3 shrink-0 group">
+          <div className="flex items-center gap-1.5 shrink-0">
             <img
               src="/brightway-logo.png"
               alt="Brightway Computer Education"
-              className="h-9 w-auto object-contain rounded bg-white p-0.5"
+              className="h-9 w-auto object-contain rounded-md bg-white px-1 py-0.5 shadow-xs"
             />
             <img
               src="/rgycsm-logo.png"
               alt="RGYCSM Official Seal"
-              className="h-9 w-auto object-contain rounded bg-white p-0.5"
+              className="h-9 w-9 object-contain rounded-md bg-white p-0.5 shadow-xs"
             />
           </div>
-          <div className="flex flex-col">
+          <div className="flex flex-col justify-center">
             <span
-              className="text-sm sm:text-base font-semibold tracking-tight leading-none"
+              className="text-[14.5px] font-semibold tracking-tight leading-tight whitespace-nowrap"
               style={{ color: "var(--bw-text, #F5F5F5)" }}
             >
               Brightway Computer Education
             </span>
             <span
-              className="text-[11px] font-normal mt-1"
+              className="text-[10.5px] font-mono tracking-wide whitespace-nowrap mt-0.5"
               style={{ color: "var(--bw-text-secondary, #9A9DA5)" }}
             >
-              Department of Applied Computing &amp; Technical Studies
+              RGYCSM AUTHORIZED INSTITUTION
             </span>
           </div>
         </Link>
 
-        {/* Desktop Navigation Links */}
-        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-1">
+        {/* Center: Glassmorphic Pill Navigation Links (Single Line, whitespace-nowrap) */}
+        <nav
+          aria-label="Main navigation"
+          className="hidden xl:flex items-center gap-1 rounded-full p-1 shrink-0"
+          style={{
+            backgroundColor: "rgba(255, 255, 255, 0.03)",
+            border: "1px solid var(--bw-border, rgba(255, 255, 255, 0.08))",
+          }}
+        >
           {navItems.map((item) => {
             const isActive = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className="px-3.5 py-1.5 rounded-md text-[13px] font-medium transition-colors"
+                className="relative inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all duration-200"
                 style={{
                   color: isActive
-                    ? "var(--bw-text, #F5F5F5)"
+                    ? "#FFFFFF"
                     : "var(--bw-text-secondary, #9A9DA5)",
                   backgroundColor: isActive
-                    ? "var(--bw-accent-subtle, rgba(79, 110, 247, 0.12))"
+                    ? "rgba(79, 110, 247, 0.22)"
                     : "transparent",
+                  border: isActive
+                    ? "1px solid rgba(79, 110, 247, 0.55)"
+                    : "1px solid transparent",
+                  boxShadow: isActive
+                    ? "0 0 18px -3px rgba(79, 110, 247, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.2)"
+                    : "none",
                 }}
               >
-                {item.label}
+                {isActive && (
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-[#60A5FA]"
+                    style={{
+                      boxShadow: "0 0 8px 1px rgba(96, 165, 250, 0.95)",
+                    }}
+                  />
+                )}
+                <span>{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
-        {/* Right Controls: Theme Toggle, Portals Dropdown & Primary CTA */}
-        <div className="hidden md:flex items-center gap-2.5">
+        {/* Right Controls: Theme Toggle, Portals Dropdown & Single-Line CTAs */}
+        <div className="hidden md:flex items-center gap-2 shrink-0">
           {/* Functional Dark/Light Theme Switch */}
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
             title={isDark ? "Switch to light theme" : "Switch to dark theme"}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors cursor-pointer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors cursor-pointer shrink-0"
             style={{
               border: "1px solid var(--bw-border, rgba(255,255,255,0.08))",
               backgroundColor: "var(--bw-surface, #0F1115)",
@@ -175,8 +203,11 @@ export function PublicHeader() {
           {isAuthenticated ? (
             <Link
               href={dashboardHref}
-              className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-medium text-white transition-opacity hover:opacity-90"
-              style={{ backgroundColor: "var(--bw-accent, #4F6EF7)" }}
+              className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-medium text-white whitespace-nowrap transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor: "var(--bw-accent, #4F6EF7)",
+                boxShadow: "0 0 20px -4px rgba(79, 110, 247, 0.65)",
+              }}
             >
               <LayoutDashboard className="h-3.5 w-3.5" />
               <span>{isAdmin ? "Admin Workspace" : "Student Portal"}</span>
@@ -192,7 +223,7 @@ export function PublicHeader() {
                 <button
                   type="button"
                   onClick={() => setPortalsDropdownOpen((p) => !p)}
-                  className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer"
                   style={{
                     border: "1px solid var(--bw-border, rgba(255,255,255,0.08))",
                     backgroundColor: "var(--bw-surface, #0F1115)",
@@ -205,7 +236,7 @@ export function PublicHeader() {
 
                 {portalsDropdownOpen && (
                   <div
-                    className="absolute right-0 mt-1.5 w-56 rounded-lg p-1.5 shadow-xl z-50"
+                    className="absolute right-0 mt-1.5 w-56 rounded-xl p-1.5 shadow-2xl z-50 backdrop-blur-xl"
                     style={{
                       backgroundColor: "var(--bw-elevated, #151820)",
                       border:
@@ -215,7 +246,7 @@ export function PublicHeader() {
                     <Link
                       href="/login"
                       onClick={() => setPortalsDropdownOpen(false)}
-                      className="block rounded-md px-3 py-2 text-xs transition-colors hover:bg-current/5"
+                      className="block rounded-lg px-3 py-2 text-xs transition-colors hover:bg-current/5"
                     >
                       <p
                         className="font-semibold"
@@ -233,7 +264,7 @@ export function PublicHeader() {
                     <Link
                       href="/login?mode=fee_admin"
                       onClick={() => setPortalsDropdownOpen(false)}
-                      className="block rounded-md px-3 py-2 text-xs transition-colors hover:bg-current/5"
+                      className="block rounded-lg px-3 py-2 text-xs transition-colors hover:bg-current/5"
                     >
                       <p
                         className="font-semibold"
@@ -251,7 +282,7 @@ export function PublicHeader() {
                     <Link
                       href="/login?mode=super_admin"
                       onClick={() => setPortalsDropdownOpen(false)}
-                      className="block rounded-md px-3 py-2 text-xs transition-colors hover:bg-current/5"
+                      className="block rounded-lg px-3 py-2 text-xs transition-colors hover:bg-current/5"
                     >
                       <p
                         className="font-semibold"
@@ -272,7 +303,7 @@ export function PublicHeader() {
 
               <Link
                 href="/admissions"
-                className="inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-medium transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap transition-colors"
                 style={{
                   border: "1px solid var(--bw-border, rgba(255,255,255,0.08))",
                   backgroundColor: "var(--bw-surface, #0F1115)",
@@ -284,8 +315,12 @@ export function PublicHeader() {
 
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-medium text-white transition-opacity hover:opacity-90"
-                style={{ backgroundColor: "var(--bw-accent, #4F6EF7)" }}
+                className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium text-white whitespace-nowrap transition-all hover:brightness-110"
+                style={{
+                  backgroundColor: "var(--bw-accent, #4F6EF7)",
+                  boxShadow:
+                    "0 0 22px -4px rgba(79, 110, 247, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.25)",
+                }}
               >
                 <span>Student Sign In</span>
               </Link>
@@ -293,13 +328,13 @@ export function PublicHeader() {
           )}
         </div>
 
-        {/* Mobile Actions */}
-        <div className="flex md:hidden items-center gap-2">
+        {/* Mobile / Tablet Menu Controls */}
+        <div className="flex xl:hidden items-center gap-2">
           <button
             type="button"
             onClick={toggleTheme}
             aria-label="Toggle theme"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md"
+            className="inline-flex md:hidden h-9 w-9 items-center justify-center rounded-lg"
             style={{
               border: "1px solid var(--bw-border, rgba(255,255,255,0.08))",
               backgroundColor: "var(--bw-surface, #0F1115)",
@@ -313,7 +348,7 @@ export function PublicHeader() {
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle navigation menu"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg"
             style={{
               border: "1px solid var(--bw-border, rgba(255,255,255,0.08))",
               backgroundColor: "var(--bw-surface, #0F1115)",
@@ -329,10 +364,10 @@ export function PublicHeader() {
         </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Mobile / Tablet Drawer */}
       {mobileMenuOpen && (
         <div
-          className="md:hidden px-4 pt-3 pb-6 space-y-2"
+          className="xl:hidden px-4 pt-3 pb-6 space-y-2"
           style={{
             backgroundColor: "var(--bw-surface, #0F1115)",
             borderTop: "1px solid var(--bw-border, rgba(255,255,255,0.08))",
@@ -343,7 +378,7 @@ export function PublicHeader() {
               key={item.href}
               href={item.href}
               onClick={() => setMobileMenuOpen(false)}
-              className="block rounded-md px-3 py-2.5 text-sm font-medium"
+              className="block rounded-lg px-3 py-2.5 text-sm font-medium"
               style={{ color: "var(--bw-text, #F5F5F5)" }}
             >
               {item.label}
@@ -359,7 +394,7 @@ export function PublicHeader() {
             <Link
               href={isAuthenticated ? dashboardHref : "/login"}
               onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center justify-center w-full rounded-md px-4 py-2.5 text-xs font-medium text-white"
+              className="flex items-center justify-center w-full rounded-lg px-4 py-2.5 text-xs font-medium text-white"
               style={{ backgroundColor: "var(--bw-accent, #4F6EF7)" }}
             >
               {isAuthenticated ? "Open Workspace" : "Student Portal Sign In"}
@@ -368,7 +403,7 @@ export function PublicHeader() {
               <Link
                 href="/login?mode=fee_admin"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-1.5 w-full rounded-md px-4 py-2 text-xs font-medium"
+                className="flex items-center justify-center gap-1.5 w-full rounded-lg px-4 py-2 text-xs font-medium"
                 style={{
                   border: "1px solid var(--bw-border, rgba(255,255,255,0.08))",
                   color: "var(--bw-text-secondary, #9A9DA5)",
