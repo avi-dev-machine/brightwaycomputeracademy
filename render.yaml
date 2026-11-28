@@ -13,7 +13,7 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.10
       - key: SUPER_ADMIN_EMAIL
-        value: rgvcsm.kolkata@gmail.com
+        value: rgycsm.kolkata@gmail.com
       - key: MONGODB_DB_NAME
         value: brightway
       - key: MONGODB_URI

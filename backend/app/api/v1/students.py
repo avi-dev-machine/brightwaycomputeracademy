@@ -25,10 +25,21 @@ class StudentWritePayload(BaseModel):
     full_name: str | None = Field(default=None, max_length=200)
     password: str | None = Field(default=None, max_length=128)
     parent_name: str | None = Field(default=None, max_length=200)
+    mother_name: str | None = Field(default=None, max_length=200)
+    guardian_contact: str | None = Field(default=None, max_length=32)
+    guardian_occupation: str | None = Field(default=None, max_length=200)
     dob: str | None = Field(default=None, max_length=32)
+    gender: str | None = Field(default=None, max_length=32)
     contact_number: str | None = Field(default=None, max_length=32)
+    whatsapp_number: str | None = Field(default=None, max_length=32)
+    email: str | None = Field(default=None, max_length=254)
     phone: str | None = Field(default=None, max_length=32)
     address: str | None = Field(default=None, max_length=500)
+    pin_code: str | None = Field(default=None, max_length=16)
+    qualification: str | None = Field(default=None, max_length=300)
+    medium: str | None = Field(default=None, max_length=32)
+    religion: str | None = Field(default=None, max_length=64)
+    class_timing: str | None = Field(default=None, max_length=120)
     course: str | None = Field(default=None, max_length=120)
     batch: str | None = Field(default=None, max_length=120)
     admission_date: str | None = Field(default=None, max_length=32)
@@ -54,6 +65,8 @@ def list_students(
     active_status: str | None = None,
     month_year: str | None = None,
     month: str | None = None,
+    sort_by: str | None = None,
+    sort_order: str | None = None,
 ) -> ApiResponse[Page[dict[str, Any]]]:
     resolved_month = get_active_month(month or month_year)
     return ok(
@@ -66,6 +79,8 @@ def list_students(
             id_status=id_status,
             active_status=active_status,
             month_year=resolved_month,
+            sort_by=sort_by,
+            sort_order=sort_order,
         )
     )
 
@@ -136,9 +151,13 @@ def download_my_id_card_png(
 
 @router.get("/{student_id}", response_model=ApiResponse[dict[str, Any]])
 def get_student(
-    student_id: str, user: CurrentUserDep, container: ContainerDep
+    student_id: str,
+    user: CurrentUserDep,
+    container: ContainerDep,
+    year: int | None = None,
+    month: str | None = None,
 ) -> ApiResponse[dict[str, Any]]:
-    return ok(student_service(container).get(user, student_id))
+    return ok(student_service(container).get(user, student_id, year=year, month=month))
 
 
 @router.put("/{student_id}", response_model=ApiResponse[dict[str, Any]])

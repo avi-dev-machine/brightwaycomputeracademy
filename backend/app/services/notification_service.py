@@ -16,6 +16,7 @@ from pymongo.database import Database as MongoDatabase
 from app.config import Settings, get_settings
 from app.core.constants import format_month_label, get_active_month
 from app.core.errors import NotFoundError
+from app.core.security import CurrentUser
 from app.integrations.messaging import MessagingGateway
 
 
@@ -28,7 +29,7 @@ def _build_reminder_message(
     amount: Decimal,
     public_app_url: str,
 ) -> tuple[str, str]:
-    base_url = (public_app_url or "http://localhost:3000").rstrip("/")
+    base_url = (public_app_url or "https://brightwaycomputeracademy.vercel.app").rstrip("/")
     pay_link = (
         f"{base_url}/login?student_id={urllib.parse.quote(student_id)}"
         if student_id
@@ -37,9 +38,15 @@ def _build_reminder_message(
     month_label = format_month_label(month_year)
     id_display = student_id or "Pending ID"
     text = (
-        f"Brightway Computer Academy Reminder: Dear {name} (ID: {id_display}, Course: {course}), "
-        f"your monthly fee of INR {amount:.2f} for {month_label} is currently UNPAID. "
-        f"Please complete your payment online via Razorpay at: {pay_link}"
+        "Dear Student,\n\n"
+        "This is a reminder from Brightway Computer Education regarding your pending monthly fee.\n\n"
+        f"Student Name: {name}\n"
+        f"Student ID: {id_display}\n"
+        f"Billing Month: {month_label}\n"
+        f"Pending Amount: ₹{amount:.0f}\n\n"
+        "Kindly complete your payment at your earliest convenience.\n\n"
+        "Thank you,\n"
+        "Brightway Computer Education."
     )
     return text, pay_link
 
@@ -101,6 +108,8 @@ class NotificationService:
         email: str | None = None,
         custom_message: str | None = None,
         student_doc: dict[str, Any] | None = None,
+        actor: CurrentUser | None = None,
+        pending_amount: float | None = None,
     ) -> dict[str, Any]:
         resolved_month = get_active_month(month_year)
         row = student_doc
@@ -122,12 +131,18 @@ class NotificationService:
 
         selected_channels = [
             c.strip().upper()
-            for c in (channels or ["WHATSAPP", "SMS", "EMAIL"])
+            for c in (channels or ["WHATSAPP"])
             if c.strip()
         ]
-        fee_amount = Decimal(str(row.get("monthly_fee", 600))).quantize(Decimal("0.01"))
+        raw_amt = (
+            pending_amount
+            if pending_amount is not None and pending_amount > 0
+            else row.get("monthly_fee", 600)
+        )
+        fee_amount = Decimal(str(raw_amt)).quantize(Decimal("0.01"))
         course = row.get("course") or row.get("batch") or "GENERAL"
         s_code = row.get("student_id") or ""
+        s_uuid_str = str(row["id"])
         default_msg, pay_link = _build_reminder_message(
             name=row["name"],
             student_id=s_code,
@@ -141,18 +156,25 @@ class NotificationService:
             if (custom_message and custom_message.strip())
             else default_msg
         )
-        phone = row.get("contact_number") or ""
+        phone = row.get("whatsapp_number") or row.get("contact_number") or ""
         wa_url = _build_wa_me_url(phone, body)
 
         channel_results: list[dict[str, Any]] = []
+        primary_delivery_status = "MANUAL_FALLBACK_READY" if wa_url else "FAILED"
         for ch in selected_channels:
             if ch == "WHATSAPP":
                 res = self._gateway.send_whatsapp(recipient_phone=phone, body=body)
+                ch_status = (
+                    "SENT"
+                    if res.ok
+                    else ("MANUAL_FALLBACK_READY" if wa_url else "FAILED")
+                )
+                primary_delivery_status = ch_status
                 channel_results.append(
                     {
                         "channel": "WHATSAPP",
                         "recipient": phone,
-                        "status": "SENT" if res.ok else "READY_LINK",
+                        "status": ch_status,
                         "provider": res.provider,
                         "provider_message_id": res.provider_message_id,
                         "whatsapp_url": wa_url,
@@ -161,18 +183,21 @@ class NotificationService:
                 )
             elif ch == "SMS":
                 res = self._gateway.send_sms(recipient_phone=phone, body=body)
+                ch_status = "SENT" if res.ok else "FAILED"
+                if "WHATSAPP" not in selected_channels:
+                    primary_delivery_status = ch_status
                 channel_results.append(
                     {
                         "channel": "SMS",
                         "recipient": phone,
-                        "status": "SENT" if res.ok else "FAILED",
+                        "status": ch_status,
                         "provider": res.provider,
                         "provider_message_id": res.provider_message_id,
                         "error": res.error,
                     }
                 )
             elif ch == "EMAIL":
-                slug = (s_code or str(row["id"])[:8]).lower()
+                slug = (s_code or s_uuid_str[:8]).lower()
                 target_email = (
                     email
                     or row.get("email")
@@ -206,11 +231,22 @@ class NotificationService:
                     }
                 )
 
-        return {
+        now_iso = datetime.now(tz=UTC).isoformat()
+        sender_name = (
+            (actor.full_name or actor.identifier) if actor else "Avijnan Purkait"
+        )
+        sender_admin_id = (
+            (actor.admin_id or actor.identifier) if actor else "SUPERADMIN"
+        )
+        sender_role = actor.role_display if actor else "SUPER ADMIN"
+
+        log_doc = {
             "id": str(uuid4()),
-            "student_id": s_code or str(row["id"]),
+            "student_key": s_uuid_str,
+            "student_id": s_code or s_uuid_str,
             "student_name": row["name"],
             "contact_number": phone,
+            "recipient_number": phone,
             "course": course,
             "batch": course,
             "month_year": resolved_month,
@@ -220,8 +256,37 @@ class NotificationService:
             "whatsapp_url": wa_url,
             "message": body,
             "channels": channel_results,
-            "dispatched_at": datetime.now(tz=UTC).isoformat(),
+            "delivery_status": primary_delivery_status,
+            "sent_by_name": sender_name,
+            "sent_by_admin_id": sender_admin_id,
+            "sent_by_role": sender_role,
+            "dispatched_at": now_iso,
+            "created_at": now_iso,
         }
+        self._db["reminder_logs"].insert_one(dict(log_doc))
+        return log_doc
+
+    def list_reminder_logs(
+        self,
+        *,
+        student_id: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        filt: dict[str, Any] = {}
+        if student_id and student_id.strip():
+            clean = student_id.strip()
+            filt = {
+                "$or": [
+                    {"student_key": clean},
+                    {"student_id": clean.upper()},
+                ]
+            }
+        return list(
+            self._db["reminder_logs"]
+            .find(filt, {"_id": 0})
+            .sort([("created_at", -1)])
+            .limit(max(1, min(limit, 500)))
+        )
 
     def send_bulk_reminders(
         self,
@@ -231,6 +296,7 @@ class NotificationService:
         channels: list[str] | None = None,
         student_ids: list[str] | None = None,
         limit: int = 100,
+        actor: CurrentUser | None = None,
     ) -> dict[str, Any]:
         resolved_month = get_active_month(month_year)
         paid_docs = list(
@@ -272,6 +338,7 @@ class NotificationService:
                 month_year=resolved_month,
                 channels=channels,
                 student_doc=r,
+                actor=actor,
             )
             dispatches.append(dispatch)
 

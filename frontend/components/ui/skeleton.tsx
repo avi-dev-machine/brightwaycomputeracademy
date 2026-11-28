@@ -26,4 +26,14 @@ function CardSkeleton({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   );
 }
 
-export { Skeleton, CardSkeleton };
+function TableSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="space-y-2.5">
+      {Array.from({ length: rows }).map((_, idx) => (
+        <Skeleton key={idx} className="h-10 w-full rounded-xl" />
+      ))}
+    </div>
+  );
+}
+
+export { Skeleton, CardSkeleton, TableSkeleton };

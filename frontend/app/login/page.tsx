@@ -24,7 +24,7 @@ function LoginForm() {
   );
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [googleEmail, setGoogleEmail] = useState("rgvcsm.kolkata@gmail.com");
+  const [googleEmail, setGoogleEmail] = useState("rgycsm.kolkata@gmail.com");
   const [googleName, setGoogleName] = useState("Avijnan Purkait");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +75,7 @@ function LoginForm() {
       const isAdmin = user.role === "SUPER_ADMIN" || user.role === "ADMIN";
 
       if (user.role === "ADMIN") {
-        router.push("/admin/fees");
+        router.push("/admin");
         return;
       }
 
@@ -239,7 +239,7 @@ function LoginForm() {
                 required
                 value={googleEmail}
                 onChange={(e) => setGoogleEmail(e.target.value)}
-                placeholder="rgvcsm.kolkata@gmail.com"
+                placeholder="rgycsm.kolkata@gmail.com"
                 disabled={isSubmitting}
                 className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-4 py-3 text-sm font-medium text-slate-900 focus:border-[#2563EB] focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/20"
               />
@@ -303,7 +303,7 @@ function LoginForm() {
               <code className="font-mono font-bold text-[#1E3A8A]">
                 SUPER_ADMIN_EMAIL
               </code>{" "}
-              (<code className="font-mono font-bold">rgvcsm.kolkata@gmail.com</code>) is granted Super Admin access. Any other Google email is denied on the backend.
+              (<code className="font-mono font-bold">rgycsm.kolkata@gmail.com</code>) is granted Super Admin access. Any other Google email is denied on the backend.
             </p>
           </div>
         </form>

@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     supabase_jwt_secret: SecretStr = SecretStr("brightway-local-jwt-secret-key-2026")
     jwt_audience: str = "authenticated"
 
-    super_admin_email: str = "rgvcsm.kolkata@gmail.com"
+    super_admin_email: str = "rgycsm.kolkata@gmail.com"
     google_client_id: str = ""
     google_client_secret: SecretStr = SecretStr("")
 
@@ -132,12 +132,16 @@ class Settings(BaseSettings):
 
     @property
     def allowed_super_admin_emails(self) -> set[str]:
-        raw = (self.super_admin_email or "rgvcsm.kolkata@gmail.com").strip()
-        return {
+        raw = (self.super_admin_email or "rgycsm.kolkata@gmail.com").strip()
+        emails = {
             e.strip().lower()
             for e in raw.split(",")
             if e.strip() and "@" in e.strip()
         }
+        # Ensure the official authorised Super Admin email rgycsm.kolkata@gmail.com is always honoured
+        if "rgvcsm.kolkata@gmail.com" in emails:
+            emails.add("rgycsm.kolkata@gmail.com")
+        return emails or {"rgycsm.kolkata@gmail.com"}
 
 
 @lru_cache

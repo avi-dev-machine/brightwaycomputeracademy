@@ -1,5 +1,254 @@
-import AdminDashboardPage from "../page";
+"use client";
 
-export default function AdminStudentsPage() {
-  return <AdminDashboardPage />;
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Plus, Loader2, X, Save } from "lucide-react";
+import { api } from "@/lib/api/client";
+import { useAuth } from "@/providers/auth-provider";
+import { useToast } from "@/components/ui/toast";
+import { StudentDirectoryTable } from "@/components/students/student-directory-table";
+
+export default function AdminStudentsDirectoryPage() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const isSuperAdmin = user?.role === "SUPER_ADMIN";
+
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newStudentId, setNewStudentId] = useState("");
+  const [newContact, setNewContact] = useState("");
+  const [newCourse, setNewCourse] = useState("CERT");
+  const [newParentName, setNewParentName] = useState("");
+  const [newDob, setNewDob] = useState("");
+  const [newAddress, setNewAddress] = useState("");
+  const [newAdmissionDate, setNewAdmissionDate] = useState(
+    new Date().toISOString().slice(0, 10)
+  );
+  const [newMonthlyFee, setNewMonthlyFee] = useState("600");
+  const [isCreating, setIsCreating] = useState(false);
+
+  const handleCreateStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    setIsCreating(true);
+    try {
+      await api.post("/v1/admin/students", {
+        name: newName.trim(),
+        student_id: newStudentId.trim().toUpperCase(),
+        contact_number: newContact.trim(),
+        course: newCourse,
+        parent_name: newParentName.trim(),
+        dob: newDob.trim(),
+        address: newAddress.trim(),
+        admission_date: newAdmissionDate,
+        monthly_fee: Number(newMonthlyFee) || 600,
+        active: true,
+      });
+      toast({
+        type: "success",
+        title: "Student Added",
+        description: `${newName} has been added to the Student Directory.`,
+      });
+      setShowAddModal(false);
+      setNewName("");
+      setNewStudentId("");
+      setNewContact("");
+      setNewParentName("");
+      setNewDob("");
+      setNewAddress("");
+      queryClient.invalidateQueries({ queryKey: ["admin"] });
+    } catch (err) {
+      toast({
+        type: "error",
+        title: "Failed to Create Student",
+        description:
+          err instanceof Error ? err.message : "Could not enroll student.",
+      });
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <StudentDirectoryTable
+        title="Academy Student Directory"
+        subtitle="Click any Student Name or Student ID to open their complete Student Profile, Monthly Fee Calendar, Payment History, Invoices, and Reminders."
+        headerActions={
+          isSuperAdmin ? (
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white px-4 py-2 text-xs font-extrabold shadow-xs cursor-pointer"
+            >
+              <Plus className="h-4 w-4 text-[#FBBF24]" />
+              <span>Add New Student</span>
+            </button>
+          ) : null
+        }
+      />
+
+      {showAddModal && isSuperAdmin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
+          <form
+            onSubmit={handleCreateStudent}
+            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 my-8"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#2563EB]">
+                  Super Admin • Student Enrollment
+                </span>
+                <h3 className="text-lg font-extrabold text-[#1E3A8A]">
+                  Add New Student
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                className="rounded-lg p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Student Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Student ID
+                </label>
+                <input
+                  type="text"
+                  value={newStudentId}
+                  onChange={(e) =>
+                    setNewStudentId(e.target.value.toUpperCase())
+                  }
+                  placeholder="e.g. RG240099"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono font-bold uppercase"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Contact Number *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newContact}
+                  onChange={(e) => setNewContact(e.target.value)}
+                  placeholder="10-digit mobile"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Course *
+                </label>
+                <select
+                  value={newCourse}
+                  onChange={(e) => setNewCourse(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                >
+                  <option value="CERT">CERT</option>
+                  <option value="NON-CERT">NON-CERT</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Guardian / Parent Name
+                </label>
+                <input
+                  type="text"
+                  value={newParentName}
+                  onChange={(e) => setNewParentName(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Date of Birth
+                </label>
+                <input
+                  type="date"
+                  value={newDob}
+                  onChange={(e) => setNewDob(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Admission Date
+                </label>
+                <input
+                  type="date"
+                  value={newAdmissionDate}
+                  onChange={(e) => setNewAdmissionDate(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Monthly Fee (₹)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={newMonthlyFee}
+                  onChange={(e) => setNewMonthlyFee(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono font-bold"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Residential Address
+                </label>
+                <input
+                  type="text"
+                  value={newAddress}
+                  onChange={(e) => setNewAddress(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isCreating}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white px-5 py-2 text-xs font-extrabold cursor-pointer"
+              >
+                {isCreating ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5 text-[#FBBF24]" />
+                )}
+                <span>Create Student</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
 }

@@ -5,18 +5,23 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard,
+  Users,
+  UserCog,
   CreditCard,
+  FileText,
   CalendarOff,
-  Upload,
   Bell,
+  Activity,
+  Settings,
+  UserCheck,
+  Wallet,
+  FileCheck2,
+  Images,
+  Upload,
   LogOut,
   Menu,
   X,
   ShieldCheck,
-  Wallet,
-  FileCheck2,
-  Images,
-  Settings,
   KeyRound,
   Loader2,
 } from "lucide-react";
@@ -24,61 +29,115 @@ import { useAuth } from "@/providers/auth-provider";
 import { api } from "@/lib/api/client";
 import { useToast } from "@/components/ui/toast";
 
-const allNavItems = [
+// Section 6: Super Admin Navigation
+const superAdminNavItems = [
   {
     href: "/admin",
-    label: "Dashboard & Student Management",
+    label: "Overview",
     icon: LayoutDashboard,
-    superAdminOnly: true,
+    exact: true,
+  },
+  {
+    href: "/admin/students",
+    label: "Students",
+    icon: Users,
+  },
+  {
+    href: "/admin/fee-admins",
+    label: "Fee Admin Management",
+    icon: UserCog,
   },
   {
     href: "/admin/fees",
-    label: "Monthly Fee & Bill Management",
+    label: "Fee Collection",
     icon: CreditCard,
-    superAdminOnly: false,
+  },
+  {
+    href: "/admin/receipts",
+    label: "Invoices",
+    icon: FileText,
   },
   {
     href: "/admin/absences",
-    label: "Monthly Absence Tracker",
+    label: "Monthly Absence",
     icon: CalendarOff,
-    superAdminOnly: false,
   },
   {
+    href: "/admin/notifications",
+    label: "Notifications",
+    icon: Bell,
+  },
+  {
+    href: "/admin/activity-logs",
+    label: "Activity Logs",
+    icon: Activity,
+  },
+  {
+    href: "/admin/settings",
+    label: "Settings",
+    icon: Settings,
+  },
+  {
+    href: "/admin/account",
+    label: "My Account",
+    icon: UserCheck,
+  },
+  // Additional preserved Super Admin modules
+  {
     href: "/admin/cash-flow",
-    label: "Cash Flow Management",
+    label: "Cash Flow",
     icon: Wallet,
-    superAdminOnly: true,
   },
   {
     href: "/admin/admissions",
-    label: "Online Admission Requests",
+    label: "Online Admissions",
     icon: FileCheck2,
-    superAdminOnly: true,
   },
   {
     href: "/admin/albums",
-    label: "Student Photo Albums",
+    label: "Photo Albums",
     icon: Images,
-    superAdminOnly: true,
   },
   {
     href: "/admin/import",
     label: "Excel Import & Export",
     icon: Upload,
-    superAdminOnly: true,
+  },
+];
+
+// Section 4: Fee Admin Navigation (Strictly 4 items)
+const feeAdminNavItems = [
+  {
+    href: "/admin",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+    exact: true,
   },
   {
-    href: "/admin/notifications",
-    label: "Due Fee Reminders",
-    icon: Bell,
-    superAdminOnly: true,
+    href: "/admin/students",
+    label: "Students",
+    icon: Users,
   },
   {
-    href: "/admin/settings",
-    label: "Admin Settings & Security",
-    icon: Settings,
-    superAdminOnly: false,
+    href: "/admin/fees",
+    label: "Payment History",
+    icon: CreditCard,
   },
+  {
+    href: "/admin/account",
+    label: "My Account",
+    icon: UserCheck,
+  },
+];
+
+// Routes accessible to Fee Admin without redirecting away
+const FEE_ADMIN_ALLOWED_PREFIXES = [
+  "/admin/students",
+  "/admin/fees",
+  "/admin/account",
+  "/admin/receipts",
+  "/admin/absences",
+  "/admin/settings",
 ];
 
 export function AdminLayout({ children }: { children: ReactNode }) {
@@ -101,13 +160,13 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     if (!isLoading) {
       if (!user || !isAnyAdmin) {
         router.replace("/login?mode=admin");
-      } else if (
-        isFeeAdmin &&
-        !pathname.startsWith("/admin/fees") &&
-        !pathname.startsWith("/admin/absences") &&
-        !pathname.startsWith("/admin/settings")
-      ) {
-        router.replace("/admin/fees");
+      } else if (isFeeAdmin && pathname !== "/admin") {
+        const allowed = FEE_ADMIN_ALLOWED_PREFIXES.some((prefix) =>
+          pathname.startsWith(prefix)
+        );
+        if (!allowed) {
+          router.replace("/admin");
+        }
       }
     }
   }, [isLoading, user, isAnyAdmin, isFeeAdmin, pathname, router]);
@@ -163,9 +222,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  const visibleNavItems = allNavItems.filter(
-    (item) => isSuperAdmin || !item.superAdminOnly
-  );
+  const visibleNavItems = isSuperAdmin ? superAdminNavItems : feeAdminNavItems;
   const adminIdCode =
     user.admin_id ||
     user.student_code ||
@@ -182,7 +239,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         />
       )}
 
-      {/* Change Password Modal (For Fee Admin & Super Admin) */}
+      {/* Change Password Modal */}
       {showPwdModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
           <form
@@ -260,17 +317,14 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {/* Sidebar (#1E3A8A Deep Trust Blue) */}
+      {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-[#1E3A8A] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-68 flex-col bg-[#1E3A8A] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="flex h-16 items-center justify-between px-4 border-b border-white/10">
-          <Link
-            href={isSuperAdmin ? "/admin" : "/admin/fees"}
-            className="flex items-center gap-2.5"
-          >
+          <Link href="/admin" className="flex items-center gap-2.5">
             <img
               src="/brightway-logo.png"
               alt="Brightway Computer Education"
@@ -281,7 +335,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                 BRIGHTWAY
               </span>
               <span className="text-[10px] font-bold uppercase tracking-widest text-[#FBBF24] mt-0.5">
-                {isSuperAdmin ? "Super Admin Portal" : "Fee Admin Portal"}
+                {isSuperAdmin ? "Super Admin Dashboard" : "Fee Admin Workspace"}
               </span>
             </div>
           </Link>
@@ -295,12 +349,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-5 overflow-y-auto">
+        <nav className="flex-1 space-y-1 px-3 py-4 overflow-y-auto">
           {visibleNavItems.map((item) => {
-            const isActive =
-              item.href === "/admin"
-                ? pathname === "/admin" || pathname === "/admin/students"
-                : pathname.startsWith(item.href);
+            const isActive = item.exact
+              ? pathname === item.href
+              : pathname.startsWith(item.href);
             const Icon = item.icon;
             return (
               <Link
@@ -318,18 +371,6 @@ export function AdminLayout({ children }: { children: ReactNode }) {
               </Link>
             );
           })}
-
-          {isFeeAdmin && (
-            <div className="mt-4 rounded-xl bg-white/5 border border-white/10 p-3 text-[11px] text-blue-200 space-y-1">
-              <div className="flex items-center gap-1.5 font-extrabold text-[#FBBF24]">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>Fee Admin Permissions</span>
-              </div>
-              <p className="leading-relaxed">
-                Authorized for Monthly Fee &amp; Bill Management, Generalized Invoice Generation, WhatsApp Receipts, Payment Date Editing, and Monthly Absence Tracking.
-              </p>
-            </div>
-          )}
         </nav>
 
         <div className="border-t border-white/10 p-4 space-y-2.5">
@@ -382,8 +423,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
               <h1 className="font-display text-sm sm:text-base font-extrabold text-[#1E3A8A]">
                 BRIGHTWAY COMPUTER EDUCATION —{" "}
                 {isSuperAdmin
-                  ? "Super Admin Management System"
-                  : `Fee Admin Desk (${user.display_name} • ${adminIdCode})`}
+                  ? "Super Admin Dashboard"
+                  : `Fee Admin Workspace (${user.display_name} • ${adminIdCode})`}
               </h1>
             </div>
           </div>

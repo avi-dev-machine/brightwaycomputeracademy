@@ -210,6 +210,7 @@ class ReportService:
         monthly_agg = list(self._db["fee_payments"].aggregate(monthly_pipeline))
 
         monthly_map: dict[str, dict[str, Any]] = {}
+        yearly_map: dict[str, dict[str, Any]] = {}
         all_time_collected = Decimal("0.00")
         total_paid_invoices = 0
         for m_row in monthly_agg:
@@ -226,6 +227,56 @@ class ReportService:
                 "paid_count": p_cnt,
                 "collected_amount": float(amt),
             }
+            yr_key = m_key.split("-")[0] if "-" in m_key else "2026"
+            if yr_key not in yearly_map:
+                yearly_map[yr_key] = {
+                    "year": yr_key,
+                    "paid_count": 0,
+                    "collected_amount": Decimal("0.00"),
+                }
+            yearly_map[yr_key]["paid_count"] += p_cnt
+            yearly_map[yr_key]["collected_amount"] += amt
+
+        yearly_breakdown = [
+            {
+                "year": v["year"],
+                "paid_count": v["paid_count"],
+                "collected_amount": float(v["collected_amount"]),
+            }
+            for _, v in sorted(yearly_map.items(), key=lambda x: x[0], reverse=True)
+        ]
+
+        # Calculate Today's Collections from actual database records
+        today_str = datetime.now().strftime("%Y-%m-%d")
+        today_collected = Decimal("0.00")
+        today_transactions_count = 0
+        for fp_doc in self._db["fee_payments"].find(
+            {"status": {"$in": ["PAID", "PARTIALLY PAID"]}},
+            {"amount": 1, "payment_date": 1, "_id": 0},
+        ):
+            p_dt = fp_doc.get("payment_date")
+            p_dt_str = (
+                p_dt.strftime("%Y-%m-%d")
+                if isinstance(p_dt, datetime)
+                else str(p_dt or "")[:10]
+            )
+            if p_dt_str == today_str:
+                today_collected += Decimal(
+                    str(fp_doc.get("amount", 0))
+                ).quantize(Decimal("0.01"))
+                today_transactions_count += 1
+
+        # Count Fee Admins from `admins` collection
+        all_admins = list(
+            self._db["admins"].find({}, {"role": 1, "active": 1, "_id": 0})
+        )
+        fee_admins = [
+            a for a in all_admins if str(a.get("role", "ADMIN")).upper() == "ADMIN"
+        ]
+        total_fee_admins = len(fee_admins)
+        active_fee_admins = sum(
+            1 for a in fee_admins if a.get("active") is not False
+        )
 
         pending_admissions_count = self._db["admissions"].count_documents(
             {"status": "PENDING"}
@@ -238,9 +289,16 @@ class ReportService:
             self._db["fee_payments"]
             .find(
                 {"status": {"$in": ["PAID", "PARTIALLY PAID"]}},
-                {"_id": 0},
+                {"_id": 0, "receipt_pdf_base64": 0},
             )
             .sort([("payment_date", -1)])
+            .limit(10)
+        )
+
+        recent_activity_raw = list(
+            self._db["activity_logs"]
+            .find({}, {"_id": 0})
+            .sort([("created_at", -1)])
             .limit(10)
         )
 
@@ -260,6 +318,9 @@ class ReportService:
             "total_students": total_students,
             "active_students": active_students_count,
             "inactive_students": inactive_students_count,
+            "total_fee_admins": total_fee_admins,
+            "active_fee_admins": active_fee_admins,
+            "total_admins": len(all_admins),
             "assigned_id_count": assigned_id_count,
             "missing_id_count": missing_id_count,
             "paid_students_count": paid_students_count,
@@ -270,6 +331,8 @@ class ReportService:
             "total_paid_invoices": total_paid_invoices,
             "overdue_students_count": unpaid_students_count,
             "pending_admissions_count": pending_admissions_count,
+            "today_revenue_collected": float(today_collected),
+            "today_transactions_count": today_transactions_count,
             "monthly_revenue_collected": float(monthly_collected),
             "monthly_pending_dues": float(monthly_pending),
             "expected_monthly_revenue": float(monthly_collected + monthly_pending),
@@ -285,7 +348,9 @@ class ReportService:
             "batches": batches,
             "courses": batches,
             "monthly_breakdown": monthly_map,
+            "yearly_breakdown": yearly_breakdown,
             "recent_payment_activity": recent_payments_raw,
+            "recent_activity_logs": recent_activity_raw,
         }
 
     def fee_ledger_matrix(

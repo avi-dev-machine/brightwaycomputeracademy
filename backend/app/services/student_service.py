@@ -242,17 +242,43 @@ class StudentService:
         *,
         include_payments: bool = True,
         active_month: str | None = None,
+        year: int | None = None,
     ) -> dict[str, Any]:
         resolved_month = get_active_month(active_month)
-        year_prefix = resolved_month.split("-")[0] if "-" in resolved_month else "2027"
+        default_year = int(
+            resolved_month.split("-")[0] if "-" in resolved_month else "2026"
+        )
+        selected_year = int(year) if year is not None else default_year
+        year_prefix = str(selected_year)
         student_uuid_str = str(row["id"])
         student_code: str = row.get("student_id") or ""
         course: str = row.get("course") or row.get("batch") or "GENERAL"
         contact: str = row.get("contact_number") or ""
+        whatsapp_num: str = row.get("whatsapp_number") or contact
+        email: str = row.get("email") or ""
+        gender: str = row.get("gender") or ""
         parent_name: str = row.get("parent_name") or ""
+        mother_name: str = row.get("mother_name") or ""
+        guardian_contact: str = row.get("guardian_contact") or ""
+        guardian_occupation: str = row.get("guardian_occupation") or ""
         dob: str = row.get("dob") or ""
         address: str = row.get("address") or ""
-        admission_date: str = str(row.get("admission_date") or "2027-01-01")[:10]
+        pin_code: str = row.get("pin_code") or ""
+        qualification: str = row.get("qualification") or ""
+        medium: str = row.get("medium") or ""
+        religion: str = row.get("religion") or ""
+        asc_centre_name: str = (
+            row.get("asc_centre_name") or "BRIGHTWAY COMPUTER EDUCATION"
+        )
+        asc_centre_code: str = row.get("asc_centre_code") or "WB-631"
+        class_timing: str = row.get("class_timing") or ""
+        reference_from: str = row.get("reference_from") or ""
+        admission_date: str = str(row.get("admission_date") or "2026-01-01")[:10]
+        raw_admission_month = (
+            admission_date[:7]
+            if len(admission_date) >= 7 and "-" in admission_date[:7]
+            else "2026-01"
+        )
         is_active: bool = (
             bool(row["active"])
             if "active" in row and row["active"] is not None
@@ -272,6 +298,13 @@ class StudentService:
 
         payments_list: list[dict[str, Any]] = []
         payments_by_month: dict[str, dict[str, Any]] = {}
+        absence_records: list[dict[str, Any]] = []
+        absences_by_month: dict[str, dict[str, Any]] = {}
+        reminder_history: list[dict[str, Any]] = []
+        total_collected = Decimal("0.00")
+        last_payment_date: str | None = None
+        last_invoice_number: str | None = None
+        last_payment_mode: str | None = None
 
         if include_payments:
             or_clauses: list[dict[str, Any]] = [{"student_key": student_uuid_str}]
@@ -285,10 +318,25 @@ class StudentService:
             )
 
             for p in payment_rows:
-                amt = Decimal(str(p.get("amount", monthly_fee))).quantize(
+                p_status = str(p.get("status") or "PAID").upper()
+                amt = Decimal(str(p.get("amount", 0 if p_status == "ABSENT FOR MONTH" else monthly_fee))).quantize(
                     Decimal("0.01")
                 )
+                fee_amt = Decimal(str(p.get("fee_amount", amt if amt > 0 else monthly_fee))).quantize(
+                    Decimal("0.01")
+                )
+                disc_amt = Decimal(str(p.get("discount", 0))).quantize(Decimal("0.01"))
+                rem_bal = Decimal(str(p.get("remaining_balance", 0))).quantize(Decimal("0.01"))
                 p_date = p.get("payment_date")
+                p_date_iso = (
+                    p_date.isoformat() if isinstance(p_date, datetime) else p_date
+                )
+                inv_date = p.get("invoice_date")
+                inv_date_iso = (
+                    inv_date.isoformat()
+                    if isinstance(inv_date, datetime)
+                    else (inv_date or p_date_iso)
+                )
                 p_mode = p.get("payment_mode") or (
                     "RAZORPAY"
                     if str(p.get("razorpay_payment_id") or "").startswith("pay_")
@@ -301,59 +349,251 @@ class StudentService:
                     "course": course,
                     "amount": float(amt),
                     "amount_paise": int(amt * 100),
+                    "fee_amount": float(fee_amt),
+                    "discount": float(disc_amt),
+                    "remaining_balance": float(rem_bal),
+                    "tuition_fees": float(p.get("tuition_fees", amt)),
+                    "admission_fees": float(p.get("admission_fees", 0)),
+                    "exam_fees": float(p.get("exam_fees", 0)),
+                    "prospectus_fees": float(p.get("prospectus_fees", 0)),
+                    "other_fees": float(p.get("other_fees", 0)),
                     "month_year": p["month_year"],
                     "month_label": format_month_label(p["month_year"]),
                     "payment_mode": p_mode,
                     "method": p_mode,
-                    "received_by": p.get("received_by") or "Online Razorpay",
+                    "invoice_number": p.get("invoice_number"),
+                    "invoice_date": inv_date_iso,
+                    "received_by": p.get("received_by")
+                    or p.get("generated_by_name")
+                    or "Online Razorpay",
+                    "generated_by_name": p.get("generated_by_name")
+                    or p.get("received_by")
+                    or "Avijnan Purkait",
+                    "generated_by_admin_id": p.get("generated_by_admin_id")
+                    or "SUPERADMIN",
+                    "generated_by_role": p.get("generated_by_role") or "SUPER ADMIN",
+                    "whatsapp_delivery_status": p.get("whatsapp_delivery_status"),
+                    "whatsapp_url": p.get("whatsapp_url"),
                     "razorpay_order_id": p.get("razorpay_order_id"),
                     "razorpay_payment_id": p.get("razorpay_payment_id"),
-                    "status": p["status"],
-                    "payment_date": (
-                        p_date.isoformat() if isinstance(p_date, datetime) else p_date
-                    ),
+                    "reference": p.get("reference"),
+                    "remarks": p.get("remarks"),
+                    "reported_by_teacher": p.get("reported_by_teacher"),
+                    "status": p_status,
+                    "payment_date": p_date_iso,
                 }
-                payments_list.append(p_dict)
-                payments_by_month[p["month_year"]] = p_dict
+                if p_status in ("PAID", "PARTIALLY PAID"):
+                    total_collected += amt
+                    if last_payment_date is None and p_date_iso:
+                        last_payment_date = str(p_date_iso)
+                        last_invoice_number = p.get("invoice_number")
+                        last_payment_mode = p_mode
+                if p_status != "ABSENT FOR MONTH":
+                    payments_list.append(p_dict)
+                if p["month_year"] not in payments_by_month:
+                    payments_by_month[p["month_year"]] = p_dict
+
+            # Fetch Monthly Absence Records for this student
+            abs_rows = list(
+                self._db["monthly_absences"]
+                .find({"$or": or_clauses}, {"_id": 0})
+                .sort([("month_year", -1)])
+            )
+            for ab in abs_rows:
+                ab_month = str(ab.get("month_year") or "")
+                ab_item = {
+                    "id": str(ab.get("id") or ""),
+                    "student_id": student_code or ab.get("student_id", ""),
+                    "student_name": row["name"],
+                    "month_year": ab_month,
+                    "month_label": format_month_label(ab_month),
+                    "status": ab.get("status") or "ABSENT FOR MONTH",
+                    "reported_by_teacher": ab.get("reported_by_teacher")
+                    or "Course Faculty",
+                    "teacher_contact": ab.get("teacher_contact") or "",
+                    "reason": ab.get("reason")
+                    or "Not attending classes for the entire month",
+                    "remarks": ab.get("remarks") or "",
+                    "recorded_by_admin_name": ab.get("recorded_by_admin_name")
+                    or "Avijnan Purkait",
+                    "recorded_by_admin_id": ab.get("recorded_by_admin_id")
+                    or "SUPERADMIN",
+                    "recorded_by_role": ab.get("recorded_by_role") or "SUPER ADMIN",
+                    "teacher_notification_status": ab.get(
+                        "teacher_notification_status"
+                    ),
+                    "teacher_whatsapp_url": ab.get("teacher_whatsapp_url"),
+                    "created_at": str(ab.get("created_at") or ""),
+                }
+                absence_records.append(ab_item)
+                if ab_month:
+                    absences_by_month[ab_month] = ab_item
+
+            # Fetch Reminder History for this student
+            rem_rows = list(
+                self._db["reminder_logs"]
+                .find({"$or": or_clauses}, {"_id": 0})
+                .sort([("created_at", -1)])
+                .limit(100)
+            )
+            for rm in rem_rows:
+                reminder_history.append(
+                    {
+                        "id": str(rm.get("id") or ""),
+                        "month_year": rm.get("month_year") or resolved_month,
+                        "month_label": rm.get("month_label")
+                        or format_month_label(rm.get("month_year") or resolved_month),
+                        "amount": float(rm.get("amount", monthly_fee_float)),
+                        "recipient_number": rm.get("recipient_number")
+                        or rm.get("contact_number")
+                        or contact,
+                        "sent_by_name": rm.get("sent_by_name") or "Avijnan Purkait",
+                        "sent_by_admin_id": rm.get("sent_by_admin_id")
+                        or "SUPERADMIN",
+                        "sent_by_role": rm.get("sent_by_role") or "SUPER ADMIN",
+                        "delivery_status": rm.get("delivery_status")
+                        or "MANUAL_FALLBACK_READY",
+                        "whatsapp_url": rm.get("whatsapp_url"),
+                        "message": rm.get("message") or "",
+                        "created_at": str(
+                            rm.get("created_at") or rm.get("dispatched_at") or ""
+                        ),
+                    }
+                )
+
+        # Effective admission month: earliest of admission_date[:7] and any recorded payment/absence month
+        recorded_months = sorted(
+            set(payments_by_month.keys()) | set(absences_by_month.keys())
+        )
+        effective_admission_month = (
+            min(raw_admission_month, recorded_months[0])
+            if recorded_months
+            else raw_admission_month
+        )
+
+        # Available academic years for this student
+        recorded_years = {
+            int(m.split("-")[0])
+            for m in recorded_months
+            if "-" in m and m.split("-")[0].isdigit()
+        }
+        adm_year = (
+            int(effective_admission_month.split("-")[0])
+            if "-" in effective_admission_month
+            and effective_admission_month.split("-")[0].isdigit()
+            else default_year
+        )
+        available_years = sorted(
+            recorded_years | {adm_year, default_year - 1, default_year, default_year + 1}
+        )
 
         active_payment = payments_by_month.get(resolved_month)
+        active_absence = absences_by_month.get(resolved_month)
         current_month_status = (
             str(active_payment["status"])
             if (active_payment and active_payment.get("status"))
-            else "UNPAID"
+            else ("ABSENT FOR MONTH" if active_absence else "UNPAID")
         )
 
-        # Build full 12-month ledger for the active year (Jan through Dec) + any extra paid months
+        # Build 12-month calendar for the selected year
         twelve_months = [f"{year_prefix}-{m:02d}" for m in range(1, 13)]
-        all_months = list(
-            dict.fromkeys([*twelve_months, *sorted(payments_by_month.keys())])
-        )
         monthly_ledger: list[dict[str, Any]] = []
-        for m_key in all_months:
+        paid_months_count = 0
+        unpaid_months_count = 0
+        absent_months_count = 0
+        total_outstanding = Decimal("0.00")
+
+        for m_key in twelve_months:
             existing = payments_by_month.get(m_key)
-            status_val = (
-                str(existing["status"])
-                if (existing and existing.get("status"))
-                else "UNPAID"
-            )
-            amt_val = (
-                0.0
-                if status_val == "ABSENT FOR MONTH"
-                else (existing["amount"] if existing else monthly_fee_float)
-            )
+            ab_rec = absences_by_month.get(m_key)
+            has_record = existing is not None or ab_rec is not None
+            is_before_admission = (m_key < effective_admission_month) and not has_record
+
+            if existing and existing.get("status"):
+                status_val = str(existing["status"]).upper()
+            elif ab_rec:
+                status_val = "ABSENT FOR MONTH"
+            elif is_before_admission:
+                status_val = "BEFORE_ADMISSION"
+            else:
+                status_val = "UNPAID"
+
+            if status_val == "ABSENT FOR MONTH":
+                amt_val = 0.0
+                rem_val = 0.0
+                absent_months_count += 1
+            elif status_val in ("PAID", "PARTIALLY PAID"):
+                amt_val = float(existing["amount"]) if existing else monthly_fee_float
+                rem_val = (
+                    float(existing.get("remaining_balance", 0.0))
+                    if existing and status_val == "PARTIALLY PAID"
+                    else 0.0
+                )
+                paid_months_count += 1
+                total_outstanding += Decimal(str(rem_val))
+            elif status_val == "BEFORE_ADMISSION":
+                amt_val = 0.0
+                rem_val = 0.0
+            else:
+                amt_val = monthly_fee_float
+                rem_val = monthly_fee_float
+                unpaid_months_count += 1
+                total_outstanding += monthly_fee
+
             m_num = m_key.split("-")[1] if "-" in m_key else "12"
             monthly_ledger.append(
                 {
                     "month_year": m_key,
                     "month_label": format_month_label(m_key),
                     "month_short": MONTH_NAMES.get(m_num, m_key)[:3],
+                    "month_name": MONTH_NAMES.get(m_num, m_key),
+                    "year": selected_year,
                     "amount": amt_val,
                     "amount_paise": int(Decimal(str(amt_val)) * 100),
+                    "fee_amount": (
+                        existing["fee_amount"] if existing else monthly_fee_float
+                    ),
+                    "discount": existing["discount"] if existing else 0.0,
+                    "remaining_balance": rem_val,
+                    "tuition_fees": (
+                        existing["tuition_fees"] if existing else monthly_fee_float
+                    ),
+                    "admission_fees": existing["admission_fees"] if existing else 0.0,
+                    "exam_fees": existing["exam_fees"] if existing else 0.0,
+                    "prospectus_fees": (
+                        existing["prospectus_fees"] if existing else 0.0
+                    ),
                     "status": status_val,
+                    "is_before_admission": is_before_admission,
                     "is_current_month": m_key == resolved_month,
                     "payment_id": existing["id"] if existing else None,
+                    "invoice_number": (
+                        existing.get("invoice_number") if existing else None
+                    ),
+                    "invoice_date": (
+                        existing.get("invoice_date") if existing else None
+                    ),
                     "payment_mode": existing["payment_mode"] if existing else None,
                     "received_by": existing["received_by"] if existing else None,
+                    "generated_by_name": (
+                        existing.get("generated_by_name")
+                        if existing
+                        else (ab_rec.get("recorded_by_admin_name") if ab_rec else None)
+                    ),
+                    "generated_by_admin_id": (
+                        existing.get("generated_by_admin_id")
+                        if existing
+                        else (ab_rec.get("recorded_by_admin_id") if ab_rec else None)
+                    ),
+                    "generated_by_role": (
+                        existing.get("generated_by_role")
+                        if existing
+                        else (ab_rec.get("recorded_by_role") if ab_rec else None)
+                    ),
+                    "whatsapp_delivery_status": (
+                        existing.get("whatsapp_delivery_status") if existing else None
+                    ),
+                    "whatsapp_url": existing.get("whatsapp_url") if existing else None,
                     "razorpay_order_id": (
                         existing["razorpay_order_id"] if existing else None
                     ),
@@ -361,6 +601,22 @@ class StudentService:
                         existing["razorpay_payment_id"] if existing else None
                     ),
                     "payment_date": existing["payment_date"] if existing else None,
+                    "reference": existing.get("reference") if existing else None,
+                    "remarks": (
+                        existing.get("remarks")
+                        if existing
+                        else (ab_rec.get("remarks") if ab_rec else None)
+                    ),
+                    "absence_id": ab_rec.get("id") if ab_rec else None,
+                    "reported_by_teacher": (
+                        ab_rec.get("reported_by_teacher")
+                        if ab_rec
+                        else (
+                            existing.get("reported_by_teacher") if existing else None
+                        )
+                    ),
+                    "teacher_contact": ab_rec.get("teacher_contact") if ab_rec else None,
+                    "absence_reason": ab_rec.get("reason") if ab_rec else None,
                 }
             )
 
@@ -381,16 +637,43 @@ class StudentService:
             "password": stored_password,
             "initial_passcode": stored_password,
             "parent_name": parent_name,
+            "mother_name": mother_name,
+            "guardian_contact": guardian_contact,
+            "guardian_occupation": guardian_occupation,
             "dob": dob,
+            "gender": gender,
             "contact_number": contact,
+            "whatsapp_number": whatsapp_num,
+            "email": email,
             "phone": contact,
             "address": address,
+            "pin_code": pin_code,
+            "qualification": qualification,
+            "medium": medium,
+            "religion": religion,
+            "asc_centre_name": asc_centre_name,
+            "asc_centre_code": asc_centre_code,
+            "class_timing": class_timing,
+            "reference_from": reference_from,
             "course": course,
+            "course_name": row.get("course_name") or course,
+            "course_code": row.get("course_code") or course,
             "batch": course,
             "batch_name": course,
             "admission_date": admission_date,
+            "effective_admission_month": effective_admission_month,
+            "selected_year": selected_year,
+            "available_years": available_years,
             "monthly_fee": monthly_fee_float,
             "monthly_fee_paise": monthly_fee_paise,
+            "total_collected": float(total_collected),
+            "total_outstanding": float(total_outstanding),
+            "paid_months_count": paid_months_count,
+            "unpaid_months_count": unpaid_months_count,
+            "absent_months_count": absent_months_count,
+            "last_payment_date": last_payment_date,
+            "last_invoice_number": last_invoice_number,
+            "last_payment_mode": last_payment_mode,
             "fee_status": current_month_status,
             "current_month_status": current_month_status,
             "month": resolved_month,
@@ -402,16 +685,27 @@ class StudentService:
             "created_at": created_iso,
             "fee_payments": payments_list,
             "monthly_ledger": monthly_ledger,
+            "absence_records": absence_records,
+            "reminder_history": reminder_history,
         }
 
-    def get(self, actor: CurrentUser, student_identifier: str | UUID) -> dict[str, Any]:
+    def get(
+        self,
+        actor: CurrentUser,
+        student_identifier: str | UUID,
+        *,
+        year: int | None = None,
+        month: str | None = None,
+    ) -> dict[str, Any]:
         row = self._fetch_raw_student(student_identifier)
         assert_student_self_or_staff(
             actor,
             student_uuid=UUID(str(row["id"])),
             student_id_code=row.get("student_id"),
         )
-        return self._build_student_payload(row, include_payments=True)
+        return self._build_student_payload(
+            row, include_payments=True, active_month=month, year=year
+        )
 
     def get_me(
         self, actor: CurrentUser, *, year: int | None = None
@@ -439,6 +733,8 @@ class StudentService:
         id_status: str | None = None,
         active_status: str | None = None,
         month_year: str | None = None,
+        sort_by: str | None = None,
+        sort_order: str | None = None,
     ) -> Page[dict[str, Any]]:
         resolved_month = get_active_month(month_year)
         and_conditions: list[dict[str, Any]] = []
@@ -519,11 +815,21 @@ class StudentService:
             else (and_conditions[0] if and_conditions else {})
         )
 
+        allowed_sorts = {
+            "name": "name",
+            "student_id": "student_id",
+            "contact_number": "contact_number",
+            "course": "course",
+            "admission_date": "admission_date",
+        }
+        sort_field = allowed_sorts.get((sort_by or "name").strip().lower(), "name")
+        sort_dir = -1 if (sort_order or "asc").strip().lower() == "desc" else ASCENDING
+
         total = self._db["students"].count_documents(mongo_filter)
         rows = list(
             self._db["students"]
             .find(mongo_filter)
-            .sort([("name", ASCENDING)])
+            .sort([(sort_field, sort_dir)])
             .skip(params.offset)
             .limit(params.limit)
         )
@@ -676,9 +982,22 @@ class StudentService:
             "student_id": student_id,
             "password": password,
             "parent_name": parent_name,
+            "mother_name": str(payload.get("mother_name") or "").strip(),
+            "guardian_contact": str(payload.get("guardian_contact") or "").strip(),
+            "guardian_occupation": str(
+                payload.get("guardian_occupation") or ""
+            ).strip(),
             "dob": dob,
+            "gender": str(payload.get("gender") or "").strip(),
             "contact_number": contact,
+            "whatsapp_number": str(payload.get("whatsapp_number") or contact).strip(),
+            "email": str(payload.get("email") or "").strip(),
             "address": address,
+            "pin_code": str(payload.get("pin_code") or "").strip(),
+            "qualification": str(payload.get("qualification") or "").strip(),
+            "medium": str(payload.get("medium") or "").strip(),
+            "religion": str(payload.get("religion") or "").strip(),
+            "class_timing": str(payload.get("class_timing") or "").strip(),
             "course": course,
             "batch": course,
             "admission_date": admission_date,
@@ -815,6 +1134,23 @@ class StudentService:
 
         active_month = get_active_month(payload.get("month"))
 
+        extra_updates: dict[str, Any] = {}
+        for opt_key in (
+            "mother_name",
+            "guardian_contact",
+            "guardian_occupation",
+            "gender",
+            "whatsapp_number",
+            "email",
+            "pin_code",
+            "qualification",
+            "medium",
+            "religion",
+            "class_timing",
+        ):
+            if opt_key in payload:
+                extra_updates[opt_key] = str(payload.get(opt_key) or "").strip()
+
         try:
             row = self._db["students"].find_one_and_update(
                 {"id": student_uuid_str},
@@ -835,6 +1171,7 @@ class StudentService:
                         "photo_url": photo_url,
                         "active": is_active,
                         "status": "ACTIVE" if is_active else "INACTIVE",
+                        **extra_updates,
                     }
                 },
                 return_document=ReturnDocument.AFTER,

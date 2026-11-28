@@ -72,6 +72,16 @@ class CreateAdminPayload(BaseModel):
     role: str = Field(default="ADMIN", max_length=32)
 
 
+class UpdateAdminPayload(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    full_name: str | None = Field(default=None, max_length=120)
+    display_name: str | None = Field(default=None, max_length=120)
+    admin_id: str | None = Field(default=None, max_length=64)
+    email: str | None = Field(default=None, max_length=254)
+    contact_number: str | None = Field(default=None, max_length=32)
+
+
 class ResetAdminPasswordPayload(BaseModel):
     new_password: str = Field(min_length=6, max_length=128)
 
@@ -196,6 +206,8 @@ def admin_list_students(
     active_status: str | None = None,
     month: str | None = None,
     month_year: str | None = None,
+    sort_by: str | None = None,
+    sort_order: str | None = None,
 ) -> ApiResponse[Page[dict[str, Any]]]:
     resolved_month = get_active_month(month or month_year)
     return ok(
@@ -207,7 +219,22 @@ def admin_list_students(
             id_status=id_status,
             active_status=active_status,
             month_year=resolved_month,
+            sort_by=sort_by,
+            sort_order=sort_order,
         )
+    )
+
+
+@router.get("/students/{student_id}", response_model=ApiResponse[dict[str, Any]])
+def admin_get_student_profile(
+    student_id: str,
+    user: AdminDep,
+    container: ContainerDep,
+    year: int | None = None,
+    month: str | None = None,
+) -> ApiResponse[dict[str, Any]]:
+    return ok(
+        student_service(container).get(user, student_id, year=year, month=month)
     )
 
 
@@ -517,6 +544,27 @@ def reset_fee_admin_password(
     return ok(
         management_service(container).reset_admin_password(
             user, admin_id, payload.new_password
+        )
+    )
+
+
+@router.patch(
+    "/admins/{admin_id}",
+    response_model=ApiResponse[dict[str, Any]],
+)
+@router.put(
+    "/admins/{admin_id}",
+    response_model=ApiResponse[dict[str, Any]],
+)
+def update_fee_admin_account(
+    admin_id: str,
+    payload: UpdateAdminPayload,
+    user: SuperAdminDep,
+    container: ContainerDep,
+) -> ApiResponse[dict[str, Any]]:
+    return ok(
+        management_service(container).update_admin(
+            user, admin_id, payload.model_dump(exclude_unset=True)
         )
     )
 

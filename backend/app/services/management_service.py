@@ -333,6 +333,83 @@ class ManagementService:
         )
         return {"reset": True, "admin_id": target.get("admin_id") or target.get("username")}
 
+    def update_admin(
+        self, actor: CurrentUser, admin_identifier: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        assert_super_admin(actor)
+        target = self._find_target_admin(admin_identifier)
+        target_uuid = str(target["id"])
+
+        new_full_name = str(
+            payload.get("full_name")
+            or payload.get("display_name")
+            or target.get("full_name")
+            or target.get("display_name")
+            or ""
+        ).strip()
+        new_admin_id = str(
+            payload.get("admin_id")
+            or target.get("admin_id")
+            or target.get("username")
+            or ""
+        ).strip().upper()
+        new_email = str(
+            payload.get("email") or target.get("email") or ""
+        ).strip().lower()
+        new_contact = (
+            str(payload.get("contact_number") or "").strip()
+            if "contact_number" in payload
+            else (target.get("contact_number") or "")
+        )
+
+        if not new_admin_id or len(new_admin_id) < 3:
+            raise ValidationError("Admin ID must be at least 3 characters.")
+        if not new_full_name:
+            new_full_name = new_admin_id
+        if not new_email or "@" not in new_email:
+            raise ValidationError("A valid email address is required.")
+
+        rx_id = {"$regex": f"^{re.escape(new_admin_id)}$", "$options": "i"}
+        rx_email = {"$regex": f"^{re.escape(new_email)}$", "$options": "i"}
+        dup = self._db["admins"].find_one(
+            {
+                "id": {"$ne": target_uuid},
+                "$or": [
+                    {"admin_id": rx_id},
+                    {"username": rx_id},
+                    {"email": rx_email},
+                ],
+            }
+        )
+        if dup:
+            raise ConflictError(
+                f"Another administrator already uses Admin ID '{new_admin_id}' or email '{new_email}'."
+            )
+
+        updated = self._db["admins"].find_one_and_update(
+            {"id": target_uuid},
+            {
+                "$set": {
+                    "full_name": new_full_name,
+                    "display_name": new_full_name,
+                    "admin_id": new_admin_id,
+                    "username": new_admin_id
+                    if target.get("username") != "BWADMIN"
+                    else "BWADMIN",
+                    "email": new_email,
+                    "contact_number": new_contact,
+                }
+            },
+            return_document=ReturnDocument.AFTER,
+        )
+        self.log_activity(
+            actor,
+            "UPDATE_FEE_ADMIN",
+            f"{new_full_name} ({new_admin_id})",
+            {"email": new_email},
+        )
+        return self._format_admin_doc(updated)
+
     def set_admin_active_status(
         self, actor: CurrentUser, admin_identifier: str, active: bool
     ) -> dict[str, Any]:
