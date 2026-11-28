@@ -215,4 +215,23 @@ def get_current_user(
     raise AuthorizationError("User account not found.")
 
 
+def get_optional_current_user(
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    conn: DbConn,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> CurrentUser | None:
+    try:
+        token = _extract_token(request, credentials)
+    except AuthenticationError:
+        return None
+    try:
+        claims = verify_jwt(token, settings)
+        return _resolve_user_from_claims(claims, conn)
+    except Exception:
+        return None
+
+
 AuthenticatedUser = Annotated[CurrentUser, Depends(get_current_user)]
+OptionalUser = Annotated[CurrentUser | None, Depends(get_optional_current_user)]
+

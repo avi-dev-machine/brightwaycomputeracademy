@@ -465,6 +465,7 @@ class PaymentService:
 
         base_url = (settings.public_app_url or "https://brightwaycomputeracademy.vercel.app").rstrip("/")
         receipt_pdf_url = f"{base_url}/api/backend/v1/payments/{payment_id_str}/receipt.pdf"
+        invoice_view_url = f"{base_url}/api/backend/v1/payments/{payment_id_str}/invoice"
 
         message_text = (
             "Dear Student,\n\n"
@@ -476,7 +477,8 @@ class PaymentService:
             f"Invoice Number: {inv_no}\n"
             f"Amount Paid: ₹{amt_paid:.0f}\n"
             f"Payment Status: {status_str}\n\n"
-            f"Your official payment receipt is attached: {receipt_pdf_url}\n\n"
+            f"• Download PDF Receipt: {receipt_pdf_url}\n"
+            f"• View / Print Official Bill: {invoice_view_url}\n\n"
             "Thank you for choosing Brightway Computer Education."
         )
 
@@ -1491,7 +1493,9 @@ class PaymentService:
             "items": matched_items,
         }
 
-    def get_payment(self, actor: CurrentUser, payment_id: UUID) -> dict[str, Any]:
+    def get_payment(
+        self, actor: CurrentUser | None, payment_id: UUID
+    ) -> dict[str, Any]:
         row = self._db["fee_payments"].find_one({"id": str(payment_id)})
         if not row:
             raise NotFoundError("fee_payment", payment_id)
@@ -1506,11 +1510,12 @@ class PaymentService:
                 "student", row.get("student_id") or row.get("student_key")
             )
 
-        assert_student_self_or_staff(
-            actor,
-            student_uuid=UUID(str(student["id"])),
-            student_id_code=student.get("student_id"),
-        )
+        if actor is not None:
+            assert_student_self_or_staff(
+                actor,
+                student_uuid=UUID(str(student["id"])),
+                student_id_code=student.get("student_id"),
+            )
         row = self._ensure_invoice_allocated(dict(row))
         return _format_payment_row(
             dict(row),
@@ -1592,7 +1597,9 @@ class PaymentService:
     # -------------------------------------------------------------------------
     # Section 5: Generalized Bill HTML Renderer (Exact `gemini-code-1795702538554.html`)
     # -------------------------------------------------------------------------
-    def render_invoice_html(self, actor: CurrentUser, payment_id: UUID) -> str:
+    def render_invoice_html(
+        self, actor: CurrentUser | None, payment_id: UUID
+    ) -> str:
         """Render the generalized HTML bill matching `gemini-code-1795702538554.html`
         with embedded Brightway logo, 6+2 digit boxes, and permanent Administrator identity.
         """
@@ -2089,8 +2096,23 @@ class PaymentService:
     # Section 5: Generalized Bill PDF Renderer (Matches Supplied Bill Format)
     # -------------------------------------------------------------------------
     def render_receipt_pdf(
-        self, actor: CurrentUser, payment_id: UUID
+        self, actor: CurrentUser | None, payment_id: UUID
     ) -> tuple[bytes, str]:
+        # 1. Check if PDF is already stored in database
+        payment_doc = self._db["fee_payments"].find_one({"id": str(payment_id)})
+        if payment_doc and payment_doc.get("receipt_pdf_base64"):
+            inv_no = payment_doc.get("invoice_number") or "A00001"
+            cached_filename = (
+                payment_doc.get("receipt_pdf_filename")
+                or f"Brightway-Invoice-{inv_no}.pdf"
+            )
+            try:
+                cached_bytes = base64.b64decode(payment_doc["receipt_pdf_base64"])
+                if cached_bytes.startswith(b"%PDF"):
+                    return cached_bytes, cached_filename
+            except Exception:
+                pass
+
         data = self.get_payment(actor, payment_id)
         inv_no = data["invoice_number"] or "A00001"
         inv_date_str = str(data.get("invoice_date") or "")[:10]
@@ -2273,4 +2295,23 @@ class PaymentService:
 
         raw = pdf.output()
         pdf_bytes = bytes(raw) if isinstance(raw, (bytes, bytearray)) else raw.encode("latin-1")
-        return pdf_bytes, f"Brightway-Invoice-{inv_no}.pdf"
+        filename = f"Brightway-Invoice-{inv_no}.pdf"
+
+        # 2. Persist generated PDF directly into database record for permanent storage and instant retrieval
+        try:
+            b64_pdf = base64.b64encode(pdf_bytes).decode("ascii")
+            self._db["fee_payments"].update_one(
+                {"id": str(payment_id)},
+                {
+                    "$set": {
+                        "receipt_pdf_base64": b64_pdf,
+                        "receipt_pdf_filename": filename,
+                        "receipt_pdf_size": len(pdf_bytes),
+                        "receipt_pdf_generated_at": datetime.now(tz=UTC).isoformat(),
+                    }
+                },
+            )
+        except Exception:
+            pass
+
+        return pdf_bytes, filename

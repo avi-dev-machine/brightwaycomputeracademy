@@ -7,7 +7,7 @@ from fastapi import Depends, Request
 
 from app.config import Settings, get_settings
 from app.core.permissions import AdminUser, StaffUser, StudentUser, SuperAdminUser
-from app.core.security import AuthenticatedUser, CurrentUser
+from app.core.security import AuthenticatedUser, CurrentUser, OptionalUser
 from app.db.client import DbConn, DbConnection
 from app.integrations.messaging import MessagingGateway, build_messaging_gateway
 from app.integrations.razorpay import RazorpayGateway, build_razorpay_gateway
@@ -102,6 +102,7 @@ def report_service(c: ServiceContainer) -> ReportService:
 
 
 CurrentUserDep = AuthenticatedUser
+OptionalUserDep = OptionalUser
 SuperAdminDep = SuperAdminUser
 AdminDep = AdminUser
 StaffDep = StaffUser
@@ -111,6 +112,7 @@ __all__ = [
     "ContainerDep",
     "CurrentUser",
     "CurrentUserDep",
+    "OptionalUserDep",
     "ServiceContainer",
     "StaffDep",
     "StudentDep",

@@ -10,6 +10,7 @@ from app.dependencies import (
     AdminDep,
     ContainerDep,
     CurrentUserDep,
+    OptionalUserDep,
     SuperAdminDep,
     payment_service,
 )
@@ -249,7 +250,9 @@ def retry_whatsapp_receipt(
 
 @router.get("/{payment_id}/invoice", response_class=HTMLResponse)
 def view_generalized_invoice_html(
-    payment_id: UUID, user: CurrentUserDep, container: ContainerDep
+    payment_id: UUID,
+    container: ContainerDep,
+    user: OptionalUserDep = None,
 ) -> HTMLResponse:
     html_str = payment_service(container).render_invoice_html(user, payment_id)
     return HTMLResponse(content=html_str)
@@ -257,11 +260,17 @@ def view_generalized_invoice_html(
 
 @router.get("/{payment_id}/receipt.pdf")
 def download_receipt_pdf(
-    payment_id: UUID, user: CurrentUserDep, container: ContainerDep
+    payment_id: UUID,
+    container: ContainerDep,
+    user: OptionalUserDep = None,
 ) -> Response:
     pdf_bytes, filename = payment_service(container).render_receipt_pdf(user, payment_id)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'inline; filename="{filename}"',
+            "Content-Type": "application/pdf",
+            "Cache-Control": "public, max-age=86400",
+        },
     )
