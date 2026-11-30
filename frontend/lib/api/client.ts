@@ -59,7 +59,26 @@ function emitUnauthorized() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
 }
 
-async function parseEnvelope<T>(response: Response): Promise<ApiResult<T>> {
+function shouldEmitUnauthorized(requestPath?: string): boolean {
+  if (!requestPath) return true;
+  const clean = requestPath.toLowerCase();
+  if (
+    clean.includes("/api/auth/login") ||
+    clean.includes("/api/auth/google") ||
+    clean.includes("/api/auth/session") ||
+    clean.includes("/auth/login") ||
+    clean.includes("/auth/google") ||
+    clean.includes("/cash-flow/unlock")
+  ) {
+    return false;
+  }
+  if (typeof window !== "undefined" && window.location.pathname === "/login") {
+    return false;
+  }
+  return true;
+}
+
+async function parseEnvelope<T>(response: Response, requestPath?: string): Promise<ApiResult<T>> {
   const contentType = response.headers.get("content-type") ?? "";
   let payload: ApiEnvelope<T> | null = null;
   if (contentType.includes("application/json")) {
@@ -73,7 +92,9 @@ async function parseEnvelope<T>(response: Response): Promise<ApiResult<T>> {
   if (!response.ok || !payload || payload.success === false) {
     const body = payload && payload.success === false ? payload.error : null;
     const error = errorFromBody(response.status || 500, body);
-    if (error.isUnauthorized) emitUnauthorized();
+    if (error.isUnauthorized && shouldEmitUnauthorized(requestPath)) {
+      emitUnauthorized();
+    }
     throw error;
   }
 
@@ -124,7 +145,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
     throw normalizeError(error);
   }
-  return parseEnvelope<T>(response);
+  return parseEnvelope<T>(response, path);
 }
 
 /** Thin helpers so domain modules read cleanly. */

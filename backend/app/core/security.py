@@ -164,18 +164,24 @@ def get_current_user(
     if raw_role == Role.STUDENT.value:
         row = conn["students"].find_one({"id": sub_str})
         if not row and identifier:
-            row = conn["students"].find_one({"student_id": identifier.strip().upper()})
+            clean_ident = identifier.strip()
+            row = conn["students"].find_one(
+                {"student_id": clean_ident.upper()}
+            ) or conn["students"].find_one(
+                {"student_id": {"$regex": f"^{re.escape(clean_ident)}$", "$options": "i"}}
+            )
         if not row:
-            raise AuthorizationError("Student profile not found.")
+            raise AuthenticationError("Student profile not found. Please sign in again.")
+        s_code = str(row.get("student_id") or "")
         return CurrentUser(
             id=UUID(str(row["id"])),
             role=Role.STUDENT,
-            email=None,
-            phone=row["contact_number"],
-            full_name=row["name"],
-            identifier=row["student_id"],
+            email=row.get("email"),
+            phone=str(row.get("contact_number") or ""),
+            full_name=str(row.get("name") or "Student"),
+            identifier=s_code or str(row["id"]),
             admin_id=None,
-            student_id=row["student_id"],
+            student_id=s_code,
             must_change_password=False,
         )
 
@@ -203,16 +209,17 @@ def get_current_user(
 
     student_row = conn["students"].find_one({"id": sub_str})
     if student_row:
+        s_code = str(student_row.get("student_id") or "")
         return CurrentUser(
             id=UUID(str(student_row["id"])),
             role=Role.STUDENT,
-            phone=student_row["contact_number"],
-            full_name=student_row["name"],
-            identifier=student_row["student_id"],
-            student_id=student_row["student_id"],
+            phone=str(student_row.get("contact_number") or ""),
+            full_name=str(student_row.get("name") or "Student"),
+            identifier=s_code or str(student_row["id"]),
+            student_id=s_code,
         )
 
-    raise AuthorizationError("User account not found.")
+    raise AuthenticationError("User account not found. Please sign in again.")
 
 
 def get_optional_current_user(
@@ -222,12 +229,12 @@ def get_optional_current_user(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> CurrentUser | None:
     try:
-        token = _extract_token(request, credentials)
-    except AuthenticationError:
-        return None
-    try:
-        claims = verify_jwt(token, settings)
-        return _resolve_user_from_claims(claims, conn)
+        return get_current_user(
+            request=request,
+            conn=conn,
+            settings=settings,
+            credentials=credentials,
+        )
     except Exception:
         return None
 

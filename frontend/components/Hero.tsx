@@ -461,29 +461,31 @@ export default function Hero() {
                 </svg>
               </div>
 
-              {/* 3 Overlapping Glass Pill Chips on Staggered Floating Timings */}
-              <div
-                className="glass !rounded-full absolute top-2 left-0 sm:-left-4 px-4 py-2 flex items-center gap-2 text-xs font-medium text-[var(--text)] shadow-lg"
-                style={{ animation: "chip-float-a 5.5s ease-in-out infinite" }}
-              >
-                <Monitor className="h-3.5 w-3.5 text-[var(--cyan)]" />
-                <span>1:1 Workstation</span>
-              </div>
+              {/* 3 Glass Pill Chips — Responsive row on small mobile (<640px), floating on sm+ */}
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:mt-0 sm:block">
+                <div
+                  className="glass !rounded-full sm:absolute sm:top-2 sm:left-0 md:-left-4 px-3.5 py-2 flex items-center gap-2 text-xs font-medium text-[var(--text)] shadow-lg"
+                  style={{ animation: "chip-float-a 5.5s ease-in-out infinite" }}
+                >
+                  <Monitor className="h-3.5 w-3.5 text-[var(--cyan)] shrink-0" />
+                  <span>1:1 Workstation</span>
+                </div>
 
-              <div
-                className="glass !rounded-full absolute top-1/3 right-0 sm:-right-4 px-4 py-2 flex items-center gap-2 text-xs font-medium text-[var(--text)] shadow-lg"
-                style={{ animation: "chip-float-b 6.4s ease-in-out infinite" }}
-              >
-                <Award className="h-3.5 w-3.5 text-[var(--cyan)]" />
-                <span>RGYCSM Certified</span>
-              </div>
+                <div
+                  className="glass !rounded-full sm:absolute sm:top-1/3 sm:right-0 md:-right-4 px-3.5 py-2 flex items-center gap-2 text-xs font-medium text-[var(--text)] shadow-lg"
+                  style={{ animation: "chip-float-b 6.4s ease-in-out infinite" }}
+                >
+                  <Award className="h-3.5 w-3.5 text-[var(--cyan)] shrink-0" />
+                  <span>RGYCSM Certified</span>
+                </div>
 
-              <div
-                className="glass !rounded-full absolute bottom-6 left-6 sm:left-10 px-4 py-2 flex items-center gap-2 text-xs font-medium text-[var(--text)] shadow-lg"
-                style={{ animation: "chip-float-c 6s ease-in-out infinite" }}
-              >
-                <Code2 className="h-3.5 w-3.5 text-[var(--cyan)]" />
-                <span>Tally · DTP · Python</span>
+                <div
+                  className="glass !rounded-full sm:absolute sm:bottom-6 sm:left-6 md:left-10 px-3.5 py-2 flex items-center gap-2 text-xs font-medium text-[var(--text)] shadow-lg"
+                  style={{ animation: "chip-float-c 6s ease-in-out infinite" }}
+                >
+                  <Code2 className="h-3.5 w-3.5 text-[var(--cyan)] shrink-0" />
+                  <span>Tally · DTP · Python</span>
+                </div>
               </div>
             </div>
           </div>

@@ -33,6 +33,7 @@ ALLOWED_COLLECTIONS = {
     "whatsapp_logs",
     "notification_logs",
     "expenses",
+    "other_incomes",
     "admissions",
     "photo_albums",
     "system_settings",
@@ -110,7 +111,7 @@ def seed_database(db: Any) -> None:
             found_csv = True
             with csv_path.open("rb") as f:
                 summary = importer.ingest_stream(
-                    f, filename=csv_path.name, year=2027, dry_run=False
+                    f, filename=csv_path.name, year=2026, dry_run=False
                 )
                 print(
                     f"Ingested {csv_path.name}: total={summary['total_rows']}, "

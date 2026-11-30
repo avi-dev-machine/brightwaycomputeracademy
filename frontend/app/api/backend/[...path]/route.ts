@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getValidAccessToken } from "@/lib/auth/server-session";
+import { getValidAccessToken, refreshAccessToken } from "@/lib/auth/server-session";
 import { getBackendBaseUrl } from "@/lib/api/backend-url";
 
 const API_BASE_URL = getBackendBaseUrl();
@@ -87,7 +87,25 @@ async function proxyRequest(request: NextRequest, { params }: { params: Promise<
   }
 
   try {
-    const backendRes = await fetch(targetUrl, reqInit);
+    let backendRes = await fetch(targetUrl, reqInit);
+
+    // If token was rejected with 401 on a non-auth route, attempt one transparent refresh before returning 401
+    if (
+      backendRes.status === 401 &&
+      token &&
+      !backendPath.startsWith("auth/login") &&
+      !backendPath.startsWith("auth/google") &&
+      !backendPath.startsWith("admin/cash-flow/unlock")
+    ) {
+      const refreshedToken = await refreshAccessToken(token);
+      if (refreshedToken && refreshedToken !== token) {
+        reqHeaders.set("Authorization", `Bearer ${refreshedToken}`);
+        backendRes = await fetch(targetUrl, {
+          ...reqInit,
+          headers: reqHeaders,
+        });
+      }
+    }
 
     // Forward response headers (e.g. content-type, content-disposition for file downloads)
     const resHeaders = new Headers();

@@ -60,6 +60,21 @@ def generate_student_passcode(name: str, student_id: str, contact_number: str = 
     return f"{prefix}{suffix}"
 
 
+def _extract_valid_ten_digit_phones(*raw_values: str | None) -> list[str]:
+    phones: list[str] = []
+    for raw in raw_values:
+        if not raw:
+            continue
+        # First split on common delimiters (/ , ; |) in case multiple numbers are stored
+        for chunk in re.split(r"[/,;|]+", str(raw)):
+            digits = re.sub(r"[^0-9]", "", chunk)
+            if len(digits) >= 10:
+                last10 = digits[-10:]
+                if last10 != "0000000000" and last10 not in phones:
+                    phones.append(last10)
+    return phones
+
+
 def verify_student_credential(
     *,
     name: str,
@@ -67,6 +82,7 @@ def verify_student_credential(
     contact_number: str,
     supplied_secret: str,
     stored_password: str | None = None,
+    extra_contacts: list[str] | None = None,
 ) -> bool:
     """Constant-time verification of stored student password, derived passcode, or contact number."""
     candidate = supplied_secret.strip()
@@ -88,17 +104,23 @@ def verify_student_credential(
     ):
         return True
 
-    # Also allow login with registered contact number (if valid and non-placeholder)
-    clean_contact = re.sub(r"[^0-9]", "", contact_number or "")
+    # Also check passcode derived from contact number's last 4 digits (first 3 letters of name + last 4 of contact)
+    if contact_number:
+        contact_passcode = generate_student_passcode(name, "", contact_number)
+        if hmac.compare_digest(
+            candidate.upper().encode("utf-8"), contact_passcode.encode("utf-8")
+        ):
+            return True
+
+    # Also allow login with registered contact number (or whatsapp/guardian contact if valid and non-placeholder)
     clean_candidate = re.sub(r"[^0-9]", "", candidate)
-    if (
-        len(clean_contact) >= 10
-        and clean_contact != "0000000000"
-        and len(clean_candidate) >= 10
-        and hmac.compare_digest(
-            clean_contact[-10:].encode("utf-8"), clean_candidate[-10:].encode("utf-8")
+    if len(clean_candidate) >= 10:
+        cand10 = clean_candidate[-10:]
+        all_phones = _extract_valid_ten_digit_phones(
+            contact_number, *(extra_contacts or [])
         )
-    ):
-        return True
+        for phone10 in all_phones:
+            if hmac.compare_digest(phone10.encode("utf-8"), cand10.encode("utf-8")):
+                return True
 
     return False

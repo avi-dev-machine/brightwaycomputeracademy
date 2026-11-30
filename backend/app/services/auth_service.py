@@ -283,30 +283,75 @@ class AuthService:
                 "Invalid administrator email/ID or password."
             )
 
-        # 2. Check `students` collection by `student_id`
-        student_row = self._db["students"].find_one(
-            {"student_id": clean_id.upper()}
-        ) or self._db["students"].find_one(
-            {"student_id": {"$regex": f"^{re.escape(clean_id)}$", "$options": "i"}}
+        # 2. Check `students` collection by `student_id` (normalized for case, spaces, or hyphens)
+        compact_id = re.sub(r"[\s\-]+", "", clean_id).upper()
+        student_row = (
+            self._db["students"].find_one({"student_id": clean_id.upper()})
+            or self._db["students"].find_one({"student_id": compact_id})
+            or self._db["students"].find_one(
+                {"student_id": {"$regex": f"^{re.escape(clean_id)}$", "$options": "i"}}
+            )
+            or self._db["students"].find_one(
+                {"student_id": {"$regex": f"^{re.escape(compact_id)}$", "$options": "i"}}
+            )
         )
 
-        if student_row is None or not student_row.get("student_id"):
+        # Fallback: if the student entered their 10-digit registered contact number as identifier
+        if student_row is None:
+            id_digits = re.sub(r"[^0-9]", "", clean_id)
+            if len(id_digits) >= 10 and id_digits[-10:] != "0000000000":
+                phone10 = id_digits[-10:]
+                phone_rx = {"$regex": re.escape(phone10)}
+                candidates = list(
+                    self._db["students"].find(
+                        {
+                            "$or": [
+                                {"contact_number": phone_rx},
+                                {"whatsapp_number": phone_rx},
+                                {"guardian_contact": phone_rx},
+                            ]
+                        }
+                    )
+                )
+                for cand in candidates:
+                    if verify_student_credential(
+                        name=str(cand.get("name") or ""),
+                        student_id=str(cand.get("student_id") or ""),
+                        contact_number=str(cand.get("contact_number") or ""),
+                        supplied_secret=password,
+                        stored_password=cand.get("password"),
+                        extra_contacts=[
+                            str(cand.get("whatsapp_number") or ""),
+                            str(cand.get("guardian_contact") or ""),
+                        ],
+                    ):
+                        student_row = cand
+                        break
+                if student_row is None and len(candidates) == 1:
+                    student_row = candidates[0]
+
+        if student_row is None:
             raise AuthenticationError(
-                "Invalid Student ID or Admin credentials. Please check your ID/Email and Password."
+                "Invalid Student ID. Please check your registered Student ID (e.g. RG24XXXX) and try again."
             )
 
         if not verify_student_credential(
-            name=student_row["name"],
-            student_id=student_row["student_id"],
-            contact_number=student_row.get("contact_number", ""),
+            name=str(student_row.get("name") or ""),
+            student_id=str(student_row.get("student_id") or ""),
+            contact_number=str(student_row.get("contact_number") or ""),
             supplied_secret=password,
             stored_password=student_row.get("password"),
+            extra_contacts=[
+                str(student_row.get("whatsapp_number") or ""),
+                str(student_row.get("guardian_contact") or ""),
+            ],
         ):
             raise AuthenticationError(
-                "Invalid Password or Contact Number for this Student ID."
+                "Invalid Passcode or Contact Number for this Student ID. Use First 3 letters of Name + Last 4 digits of Student ID, or your registered 10-digit mobile number."
             )
 
         student_uuid = UUID(str(student_row["id"]))
+        student_code = str(student_row.get("student_id") or "").strip() or str(student_uuid)
         active_month = get_active_month()
         course = student_row.get("course") or student_row.get("batch") or "CERT"
 
@@ -314,7 +359,7 @@ class AuthService:
             {
                 "$or": [
                     {"student_key": str(student_uuid), "month_year": active_month},
-                    {"student_id": student_row["student_id"], "month_year": active_month},
+                    {"student_id": student_code, "month_year": active_month},
                 ]
             }
         )
@@ -324,7 +369,7 @@ class AuthService:
             self._settings,
             user_id=student_uuid,
             role=Role.STUDENT.value,
-            identifier=student_row["student_id"],
+            identifier=student_code,
         )
         me = MeOut(
             user_id=student_uuid,
@@ -333,9 +378,9 @@ class AuthService:
             admin_id=None,
             role_label="STUDENT",
             student_id=student_uuid,
-            student_code=student_row["student_id"],
-            display_name=student_row["name"],
-            contact_number=student_row.get("contact_number", ""),
+            student_code=student_code,
+            display_name=str(student_row.get("name") or "Student"),
+            contact_number=str(student_row.get("contact_number") or ""),
             course=course,
             batch=course,
             monthly_fee=float(student_row.get("monthly_fee", 600)),
@@ -372,18 +417,52 @@ class AuthService:
                 raise AuthenticationError("Administrator session is no longer valid.")
             return self._build_admin_token_out(admin_row)
 
-        student_row = self._db["students"].find_one(
-            {"student_id": identifier.strip().upper()}
-        )
+        student_row = self._db["students"].find_one({"id": sub_str})
+        if not student_row and identifier:
+            clean_ident = identifier.strip()
+            student_row = self._db["students"].find_one(
+                {"student_id": clean_ident.upper()}
+            ) or self._db["students"].find_one(
+                {"student_id": {"$regex": f"^{re.escape(clean_ident)}$", "$options": "i"}}
+            )
         if not student_row:
             raise AuthenticationError("Student session is no longer valid.")
 
         student_uuid = UUID(str(student_row["id"]))
+        student_code = str(student_row.get("student_id") or "").strip() or str(student_uuid)
         new_token = create_access_token(
             self._settings,
             user_id=student_uuid,
             role=Role.STUDENT.value,
-            identifier=student_row["student_id"],
+            identifier=student_code,
+        )
+        active_month = get_active_month()
+        course = student_row.get("course") or student_row.get("batch") or "CERT"
+        fp = self._db["fee_payments"].find_one(
+            {
+                "$or": [
+                    {"student_key": str(student_uuid), "month_year": active_month},
+                    {"student_id": student_code, "month_year": active_month},
+                ]
+            }
+        )
+        fee_status = str(fp.get("status")) if fp and fp.get("status") else "UNPAID"
+        me = MeOut(
+            user_id=student_uuid,
+            email=None,
+            role=Role.STUDENT,
+            admin_id=None,
+            role_label="STUDENT",
+            student_id=student_uuid,
+            student_code=student_code,
+            display_name=str(student_row.get("name") or "Student"),
+            contact_number=str(student_row.get("contact_number") or ""),
+            course=course,
+            batch=course,
+            monthly_fee=float(student_row.get("monthly_fee", 600)),
+            fee_status=fee_status,
+            month=active_month,
+            photo_url=student_row.get("photo_url"),
         )
         return TokenOut(
             access_token=new_token,
@@ -391,6 +470,7 @@ class AuthService:
             token_type="bearer",  # noqa: S106
             expires_in=ACCESS_TOKEN_TTL_SECONDS,
             user_id=student_uuid,
+            user=me,
         )
 
     def me(self, user: CurrentUser) -> MeOut:

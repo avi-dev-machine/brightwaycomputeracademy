@@ -85,9 +85,10 @@ interface StudentProfileData {
 export default function StudentDashboardPage() {
   const queryClient = useQueryClient();
 
-  const { data: student, isLoading, error } = useQuery<StudentProfileData>({
+  const { data: student, isLoading, error, refetch } = useQuery<StudentProfileData>({
     queryKey: ["student", "me"],
     queryFn: () => api.get<StudentProfileData>("/v1/student/me"),
+    retry: 2,
   });
 
   const refreshProfile = () => {
@@ -109,8 +110,28 @@ export default function StudentDashboardPage() {
 
   if (error || !student) {
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-        Unable to load student profile. Please sign out and sign in again with your Student ID.
+      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <p className="font-bold text-red-800">Unable to load student profile.</p>
+          <p className="text-xs text-red-600 mt-0.5">
+            {error instanceof Error ? error.message : "Please retry or sign in again with your Student ID."}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="rounded-xl bg-[#1E3A8A] px-4 py-2 text-xs font-bold text-white hover:bg-[#2563EB] cursor-pointer"
+          >
+            Retry
+          </button>
+          <Link
+            href="/login"
+            className="rounded-xl border border-red-300 bg-white px-4 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
+          >
+            Sign In Again
+          </Link>
+        </div>
       </div>
     );
   }

@@ -99,16 +99,29 @@ export function fallbackMessage(status: number, code?: string): string {
   return "The request could not be completed.";
 }
 
+const RAW_TOKEN_ERROR_MESSAGES = new Set([
+  "Missing authentication token.",
+  "Authentication token has expired.",
+  "Invalid authentication token.",
+  "Invalid or expired authentication token.",
+  "Malformed authentication token.",
+  "Token subject is not a valid UUID.",
+]);
+
 /**
  * Build an ApiError from a backend error body. Backend 4xx messages are curated domain
- * messages ("Student was not found.") and safe to display; 5xx messages are replaced with
- * a generic message so internal details never reach the UI.
+ * messages ("Student was not found.", "Invalid Password or Contact Number for this Student ID.")
+ * and safe to display; 5xx messages are replaced with a generic message so internal details
+ * never reach the UI. Raw JWT token validation messages on 401 fall back to the friendly
+ * session-expired prompt.
  */
 export function errorFromBody(status: number, body: Partial<ApiErrorBody> | null | undefined) {
   const code = body?.code || httpCode(status);
+  const rawMessage = typeof body?.message === "string" ? body.message.trim() : "";
+  const isRawTokenError = status === 401 && RAW_TOKEN_ERROR_MESSAGES.has(rawMessage);
   const safeBackendMessage =
-    status < 500 && status !== 401 && typeof body?.message === "string" && body.message.trim()
-      ? body.message
+    status < 500 && rawMessage && !isRawTokenError
+      ? rawMessage
       : null;
   return new ApiError({
     status,

@@ -227,6 +227,17 @@ def init_pool(settings: Settings | None = None) -> Any:
                 {"course_name": {"$in": ["CERT", "NON-CERT", "GENERAL"]}},
                 {"$set": {"course_name": ""}},
             )
+
+            # Remove erroneous auto-duplicated 2027 CSV payment records so only real verified transactions exist
+            db["fee_payments"].delete_many(
+                {
+                    "month_year": {"$regex": "^2027-"},
+                    "$or": [
+                        {"razorpay_payment_id": {"$regex": "^CSV-2027"}},
+                        {"invoice_number": {"$in": [None, ""]}},
+                    ],
+                }
+            )
     except Exception as exc:
         logger.warning("Auto-seed check warning: %s", exc)
     return db

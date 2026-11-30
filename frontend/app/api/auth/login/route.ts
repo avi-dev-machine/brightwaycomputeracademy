@@ -25,20 +25,31 @@ export async function POST(request: Request) {
 
     const tokens: TokenOut = loginJson.data;
 
-    // Get the user profile using the access token
-    const meRes = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
-      headers: { Authorization: `Bearer ${tokens.access_token}` },
-    });
-    const meJson = await meRes.json();
+    let user: MeOut | null | undefined = tokens.user;
 
-    if (!meRes.ok || !meJson.success) {
+    if (!user) {
+      // Fallback: get the user profile using the access token
+      try {
+        const meRes = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
+          headers: { Authorization: `Bearer ${tokens.access_token}` },
+          cache: "no-store",
+        });
+        const meJson = await meRes.json();
+        if (meRes.ok && meJson?.success && meJson?.data) {
+          user = meJson.data as MeOut;
+        }
+      } catch {
+        // Ignore transient fallback failure if we can decode from token
+      }
+    }
+
+    if (!user) {
       return NextResponse.json(
         { success: false, error: { code: "AUTH_PROFILE_FAILED", message: "Failed to retrieve user profile." } },
         { status: 500 },
       );
     }
 
-    const user: MeOut = meJson.data;
     await setAuthCookies(tokens, user);
 
     return NextResponse.json({

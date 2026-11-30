@@ -710,16 +710,23 @@ class StudentService:
     def get_me(
         self, actor: CurrentUser, *, year: int | None = None
     ) -> dict[str, Any]:
-        if actor.student_id:
+        row: dict[str, Any] | None = None
+        if actor.id:
+            try:
+                row = self._fetch_raw_student(actor.id)
+            except NotFoundError:
+                row = None
+        if row is None and actor.student_id:
             row = self._fetch_raw_student(actor.student_id)
-        else:
-            row = self._fetch_raw_student(actor.id)
+        if row is None:
+            raise NotFoundError("student", str(actor.student_id or actor.id))
+
         active_m = get_active_month()
         if year is not None:
             m_part = active_m.split("-")[1] if "-" in active_m else "12"
             active_m = f"{year}-{m_part}"
         return self._build_student_payload(
-            row, include_payments=True, active_month=active_m
+            row, include_payments=True, active_month=active_m, year=year
         )
 
     def list(

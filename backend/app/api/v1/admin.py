@@ -602,8 +602,24 @@ def delete_admin_account(
 
 
 # -----------------------------------------------------------------------------
-# 5. Cash Flow Management — SUPER_ADMIN ONLY
+# 5. Cash Flow Management — SUPER_ADMIN ONLY (Lifetime Statement Starting Dec 2026)
 # -----------------------------------------------------------------------------
+class OtherIncomeCreatePayload(BaseModel):
+    description: str = Field(min_length=1, max_length=300)
+    category: str | None = Field(default="OTHER_INCOME", max_length=100)
+    amount: float = Field(gt=0)
+    payment_mode: str | None = Field(default="CASH", max_length=50)
+    income_date: str | None = Field(default=None, max_length=32)
+    month_year: str | None = Field(default=None, max_length=16)
+    reference: str | None = Field(default=None, max_length=100)
+    student_id: str | None = Field(default=None, max_length=64)
+
+
+class CashFlowOpeningBalancePayload(BaseModel):
+    opening_balance: float | None = None
+    notes: str | None = Field(default="", max_length=300)
+
+
 @router.post("/cash-flow/unlock", response_model=ApiResponse[dict[str, bool]])
 def unlock_cash_flow(
     payload: CashFlowUnlockPayload,
@@ -615,6 +631,19 @@ def unlock_cash_flow(
     )
 
 
+@router.put("/cash-flow/opening-balance", response_model=ApiResponse[dict[str, Any]])
+def update_cash_flow_opening_balance(
+    payload: CashFlowOpeningBalancePayload,
+    user: SuperAdminDep,
+    container: ContainerDep,
+) -> ApiResponse[dict[str, Any]]:
+    return ok(
+        management_service(container).set_cashflow_opening_balance(
+            user, payload.opening_balance, payload.notes
+        )
+    )
+
+
 @router.get("/cash-flow", response_model=ApiResponse[dict[str, Any]])
 def get_cash_flow(
     user: SuperAdminDep,
@@ -622,6 +651,10 @@ def get_cash_flow(
     year: int = 2026,
     month: str | None = None,
     date: str | None = None,
+    view_mode: str | None = None,
+    transaction_type: str | None = None,
+    payment_mode: str | None = None,
+    student_search: str | None = None,
     cashflow_password: str | None = None,
     x_cashflow_password: str | None = Header(default=None, alias="X-Cashflow-Password"),
 ) -> ApiResponse[dict[str, Any]]:
@@ -633,7 +666,47 @@ def get_cash_flow(
             year=year,
             month_year=month,
             date_str=date,
+            view_mode=view_mode,
+            transaction_type=transaction_type,
+            payment_mode=payment_mode,
+            student_search=student_search,
         )
+    )
+
+
+@router.post(
+    "/cash-flow/other-income",
+    response_model=ApiResponse[dict[str, Any]],
+    status_code=status.HTTP_201_CREATED,
+)
+def add_cash_flow_other_income(
+    payload: OtherIncomeCreatePayload,
+    user: SuperAdminDep,
+    container: ContainerDep,
+    cashflow_password: str | None = None,
+    x_cashflow_password: str | None = Header(default=None, alias="X-Cashflow-Password"),
+) -> ApiResponse[dict[str, Any]]:
+    pwd = x_cashflow_password or cashflow_password
+    return ok(
+        management_service(container).add_other_income(
+            user, pwd, payload.model_dump(exclude_none=True)
+        )
+    )
+
+
+@router.delete(
+    "/cash-flow/other-income/{income_id}", response_model=ApiResponse[dict[str, Any]]
+)
+def delete_cash_flow_other_income(
+    income_id: str,
+    user: SuperAdminDep,
+    container: ContainerDep,
+    cashflow_password: str | None = None,
+    x_cashflow_password: str | None = Header(default=None, alias="X-Cashflow-Password"),
+) -> ApiResponse[dict[str, Any]]:
+    pwd = x_cashflow_password or cashflow_password
+    return ok(
+        management_service(container).delete_other_income(user, pwd, income_id)
     )
 
 

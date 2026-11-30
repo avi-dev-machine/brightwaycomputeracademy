@@ -330,21 +330,18 @@ def iter_parse_csv_stream(
                     monthly_payments[ym_key] = val
                     latest_by_month_num[m_num] = val
 
-        # Consolidate each student's 12-month payment status into the 2026 & 2027
+        # Consolidate each student's 12-month payment status into the 2026
         # 12-month cycle so every student's paid months (Jan..Dec) from the CSV
         # are immediately populated in the 12-Month Fee Management table.
+        # Do NOT duplicate 2026 payments into 2027 or future years.
         for m_num, note_val in latest_by_month_num.items():
             ym_2026 = f"2026-{m_num:02d}"
-            ym_2027 = f"2027-{m_num:02d}"
             if ym_2026 not in monthly_payments:
                 monthly_payments[ym_2026] = note_val
-            if ym_2027 not in monthly_payments:
-                monthly_payments[ym_2027] = note_val
 
         if is_full_paid:
             for m_num in range(1, 13):
                 monthly_payments.setdefault(f"2026-{m_num:02d}", "FULL PAID")
-                monthly_payments.setdefault(f"2027-{m_num:02d}", "FULL PAID")
 
         active_m_status = (
             "PAID"

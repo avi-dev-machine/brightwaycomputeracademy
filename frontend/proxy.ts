@@ -52,50 +52,54 @@ function clearStaleCookies(res: NextResponse): NextResponse {
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const token = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
+  const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
+  const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
 
   const isAuthPage = pathname === "/login";
   const isAdminRoute = pathname.startsWith("/admin");
+  const isFeeAdminRoute = pathname.startsWith("/fee-admin");
   const isStudentRoute = pathname.startsWith("/student");
 
-  const decoded = token ? decodeBrightwayJwt(token) : null;
+  const decoded =
+    (accessToken ? decodeBrightwayJwt(accessToken) : null) ||
+    (refreshToken ? decodeBrightwayJwt(refreshToken) : null);
   const role = decoded?.role ?? null;
   const isSuperAdmin = role === "SUPER_ADMIN";
   const isRestrictedAdmin = role === "ADMIN";
   const isAnyAdmin = isSuperAdmin || isRestrictedAdmin;
 
   if (isAuthPage) {
-    if (token && !decoded) {
+    if ((accessToken || refreshToken) && !decoded) {
       return clearStaleCookies(NextResponse.next());
     }
     return NextResponse.next();
   }
 
-  if ((isAdminRoute || isStudentRoute) && !decoded) {
+  if ((isAdminRoute || isFeeAdminRoute || isStudentRoute) && !decoded) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
     return clearStaleCookies(NextResponse.redirect(loginUrl));
   }
 
-  // Enforce strict Three-Level RBAC on /admin and /student routes
-  if (isAdminRoute && !isAnyAdmin) {
+  // Enforce strict Three-Level RBAC on /admin, /fee-admin, and /student routes
+  if ((isAdminRoute || isFeeAdminRoute) && !isAnyAdmin) {
     return NextResponse.redirect(new URL("/student", request.url));
   }
 
-  // Fee Admin (ADMIN) can access /admin/fees (Monthly Fee & Bill Management), /admin/absences (Monthly Absence Tracker), and /admin/settings (Account & Password Security)
+  // Fee Admin (ADMIN) accesses /fee-admin (or /admin/fees, /admin/absences, /admin/settings)
   if (isAdminRoute && isRestrictedAdmin) {
     if (
       !pathname.startsWith("/admin/fees") &&
       !pathname.startsWith("/admin/absences") &&
       !pathname.startsWith("/admin/settings")
     ) {
-      return NextResponse.redirect(new URL("/admin/fees", request.url));
+      return NextResponse.redirect(new URL("/fee-admin", request.url));
     }
   }
 
   if (isStudentRoute && role !== "STUDENT") {
     return NextResponse.redirect(
-      new URL(isRestrictedAdmin ? "/admin/fees" : "/admin", request.url)
+      new URL(isRestrictedAdmin ? "/fee-admin" : "/admin", request.url)
     );
   }
 
@@ -103,5 +107,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/student/:path*", "/login"],
+  matcher: ["/admin/:path*", "/fee-admin/:path*", "/student/:path*", "/login"],
 };

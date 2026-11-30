@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import {
   clearAuthCookies,
-  getAccessToken,
   getServerUser,
+  getValidAccessToken,
+  refreshAccessToken,
 } from "@/lib/auth/server-session";
 import { getBackendBaseUrl } from "@/lib/api/backend-url";
 import type { MeOut, Role } from "@/types/api";
@@ -63,7 +64,7 @@ function decodeUserFromJwt(token: string): MeOut | null {
 }
 
 export async function GET() {
-  const token = await getAccessToken();
+  let token = await getValidAccessToken();
   const cachedUser = await getServerUser();
 
   if (!token) {
@@ -79,10 +80,21 @@ export async function GET() {
   const fallbackUser = cachedUser || decodeUserFromJwt(token);
 
   try {
-    const meRes = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
+    let meRes = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
+
+    if (meRes.status === 401) {
+      const refreshed = await refreshAccessToken(token);
+      if (refreshed) {
+        token = refreshed;
+        meRes = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+      }
+    }
 
     if (meRes.status === 401 || meRes.status === 403) {
       await clearAuthCookies();

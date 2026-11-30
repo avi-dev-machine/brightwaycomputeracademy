@@ -18,7 +18,7 @@ import httpx
 from pymongo import ASCENDING, ReturnDocument
 
 from app.config import get_settings
-from app.core.constants import Role, format_month_label, get_active_month
+from app.core.constants import MONTH_NAMES, Role, format_month_label, get_active_month
 from app.core.errors import (
     ConflictError,
     NotFoundError,
@@ -910,174 +910,851 @@ class ManagementService:
         }
 
     # -------------------------------------------------------------------------
-    # Cash Flow Management — SUPER_ADMIN ONLY (3-Tier RBAC, No Secondary Lock)
+    # Cash Flow Management — SUPER_ADMIN ONLY (Lifetime Statement Starting Dec 2026)
     # -------------------------------------------------------------------------
+    CASHFLOW_START_MONTH = "2026-12"
+
     def verify_cashflow_access(
         self, actor: CurrentUser, supplied_password: str | None = None
     ) -> dict[str, bool]:
         assert_super_admin(actor)
+        if supplied_password is not None and supplied_password.strip():
+            from app.core.passwords import verify_password
+
+            admin_row = self._db["admins"].find_one({"id": str(actor.id)}) or self._db[
+                "admins"
+            ].find_one({"role": "SUPER_ADMIN"})
+            if admin_row and admin_row.get("password_hash"):
+                if not verify_password(
+                    supplied_password.strip(), admin_row["password_hash"]
+                ):
+                    from app.core.errors import AuthenticationError
+
+                    raise AuthenticationError(
+                        "Invalid Super Admin password. Access to Cash Flow denied."
+                    )
         return {"unlocked": True}
+
+    def set_cashflow_opening_balance(
+        self,
+        actor: CurrentUser,
+        opening_balance: float | None,
+        notes: str | None = None,
+    ) -> dict[str, Any]:
+        """Allow Super Admin to set or reset (None) the verified Opening Balance for December 2026."""
+        assert_super_admin(actor)
+        now_iso = datetime.now(tz=UTC).isoformat()
+        if opening_balance is None:
+            self._db["system_settings"].update_one(
+                {"id": "global_settings"},
+                {
+                    "$set": {
+                        "cashflow_dec_2026_opening_balance": None,
+                        "cashflow_opening_balance_notes": "",
+                        "updated_at": now_iso,
+                    }
+                },
+                upsert=True,
+            )
+            self.log_activity(
+                actor,
+                "RESET_CASHFLOW_OPENING_BALANCE",
+                "Reset December 2026 Opening Balance to auto-computed Nov 2026 closing balance",
+                {},
+            )
+        else:
+            val = float(Decimal(str(opening_balance)).quantize(Decimal("0.01")))
+            self._db["system_settings"].update_one(
+                {"id": "global_settings"},
+                {
+                    "$set": {
+                        "cashflow_dec_2026_opening_balance": val,
+                        "cashflow_opening_balance_notes": (notes or "").strip(),
+                        "updated_at": now_iso,
+                    }
+                },
+                upsert=True,
+            )
+            self.log_activity(
+                actor,
+                "SET_CASHFLOW_OPENING_BALANCE",
+                f"Set December 2026 Opening Balance to INR {val:,.2f}",
+                {"opening_balance": val, "notes": notes},
+            )
+        return self.get_cashflow_dashboard(actor)
+
+    def add_other_income(
+        self,
+        actor: CurrentUser,
+        cashflow_password: str | None = None,
+        payload: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Record non-tuition / other institutional income starting Dec 2026 onward."""
+        assert_super_admin(actor)
+        payload = payload or {}
+        description = str(
+            payload.get("description") or payload.get("title") or ""
+        ).strip()
+        if not description:
+            raise ValidationError("Income description is required.")
+
+        raw_amount = payload.get("amount", 0)
+        amount = float(Decimal(str(raw_amount)).quantize(Decimal("0.01")))
+        if amount <= 0:
+            raise ValidationError("Income amount must be greater than zero.")
+
+        category = str(payload.get("category") or "OTHER_INCOME").strip().upper()
+        payment_mode = str(payload.get("payment_mode") or "CASH").strip().upper()
+        income_date = str(
+            payload.get("income_date")
+            or payload.get("transaction_date")
+            or datetime.now(tz=UTC).strftime("%Y-%m-%d")
+        ).strip()[:10]
+        month_year = (
+            str(payload.get("month_year") or income_date[:7]).strip()[:7]
+            or self.CASHFLOW_START_MONTH
+        )
+        reference = (
+            str(payload.get("reference") or "").strip()
+            or f"INC-{month_year}-{uuid4().hex[:6].upper()}"
+        )
+
+        doc = {
+            "id": str(uuid4()),
+            "description": description,
+            "category": category,
+            "amount": amount,
+            "payment_mode": payment_mode,
+            "income_date": income_date,
+            "month_year": month_year,
+            "reference": reference,
+            "student_id": str(payload.get("student_id") or "").strip() or None,
+            "recorded_by": actor.full_name or actor.identifier or "SUPERADMIN",
+            "created_at": datetime.now(tz=UTC).isoformat(),
+        }
+        self._db["other_incomes"].insert_one(doc)
+        doc.pop("_id", None)
+        self.log_activity(
+            actor,
+            "ADD_OTHER_INCOME",
+            description,
+            {"amount": amount, "month_year": month_year, "reference": reference},
+        )
+        return doc
+
+    def delete_other_income(
+        self,
+        actor: CurrentUser,
+        cashflow_password: str | None = None,
+        income_id: str = "",
+    ) -> dict[str, Any]:
+        assert_super_admin(actor)
+        existing = self._db["other_incomes"].find_one({"id": income_id})
+        if not existing:
+            raise NotFoundError("other_income", income_id)
+        self._db["other_incomes"].delete_one({"id": income_id})
+        self.log_activity(
+            actor,
+            "DELETE_OTHER_INCOME",
+            existing.get("description", income_id),
+            {"amount": existing.get("amount")},
+        )
+        return {"deleted": True, "id": income_id}
 
     def get_cashflow_dashboard(
         self,
         actor: CurrentUser,
         cashflow_password: str | None = None,
         *,
-        year: int = 2026,
+        year: int | None = None,
         month_year: str | None = None,
         date_str: str | None = None,
+        view_mode: str | None = None,
+        transaction_type: str | None = None,
+        payment_mode: str | None = None,
+        student_search: str | None = None,
     ) -> dict[str, Any]:
+        """Build the complete Lifetime Cash Flow Statement starting from December 2026 ('2026-12')
+        and continuing across all future months and years for the lifetime of the institute.
+        """
         assert_super_admin(actor)
-        target_month = get_active_month(month_year)
+        start_month = self.CASHFLOW_START_MONTH  # "2026-12"
+
+        # Purge any residual auto-duplicated CSV-2027 records before computing cash flow
+        self._db["fee_payments"].delete_many(
+            {
+                "month_year": {"$regex": "^2027-"},
+                "$or": [
+                    {"razorpay_payment_id": {"$regex": "^CSV-2027"}},
+                    {"invoice_number": {"$in": [None, ""]}},
+                ],
+            }
+        )
+
+        now_utc = datetime.now(tz=UTC)
         target_date = (
             date_str.strip()
             if (date_str and date_str.strip())
-            else datetime.now(tz=UTC).strftime("%Y-%m-%d")
+            else now_utc.strftime("%Y-%m-%d")
         )
-        year_prefix = f"{year}-"
 
+        # Normalize filter parameters
+        norm_view_mode = (view_mode or "LIFETIME").strip().upper()
+        if norm_view_mode not in ("LIFETIME", "YEAR", "MONTH"):
+            norm_view_mode = "LIFETIME"
+
+        selected_year = int(year) if (year and int(year) >= 2026) else 2026
+        raw_month = (month_year or "").strip()
+        if raw_month and raw_month.upper() != "ALL":
+            if "-" in raw_month:
+                target_month = raw_month[:7]
+            elif raw_month.isdigit() and 1 <= int(raw_month) <= 12:
+                target_month = f"{selected_year}-{int(raw_month):02d}"
+            else:
+                target_month = start_month
+            if target_month < start_month:
+                target_month = start_month
+        else:
+            target_month = start_month
+
+        filter_month: str | None = None
+        if norm_view_mode == "MONTH":
+            filter_month = target_month
+        elif raw_month and raw_month.upper() != "ALL" and norm_view_mode != "LIFETIME":
+            filter_month = target_month
+
+        norm_tx_type = (transaction_type or "ALL").strip().upper()
+        norm_pay_mode = (payment_mode or "ALL").strip().upper()
+        norm_student_q = (student_search or "").strip().lower()
+
+        # Fetch all students for fast lookup of student name & student_id
+        students_by_uuid: dict[str, dict[str, Any]] = {}
+        students_by_code: dict[str, dict[str, Any]] = {}
+        for s in self._db["students"].find(
+            {},
+            {"_id": 0, "id": 1, "student_id": 1, "name": 1, "course": 1, "batch": 1},
+        ):
+            s_uid = str(s.get("id") or "")
+            s_code = str(s.get("student_id") or "").strip()
+            if s_uid:
+                students_by_uuid[s_uid] = s
+            if s_code:
+                students_by_code[s_code.upper()] = s
+
+        # Fetch all verified PAID / PARTIALLY PAID fee_payments
         paid_fps = list(
             self._db["fee_payments"].find(
-                {"status": {"$in": ["PAID", "PARTIALLY PAID"]}}
+                {"status": {"$in": ["PAID", "PARTIALLY PAID"]}}, {"_id": 0}
             )
+        )
+        all_other_incomes = list(
+            self._db["other_incomes"].find({}, {"_id": 0}).sort([("income_date", -1)])
         )
         all_expenses = list(
             self._db["expenses"].find({}, {"_id": 0}).sort([("expense_date", -1)])
         )
 
-        total_income = Decimal("0.00")
-        total_cash_received = Decimal("0.00")
-        total_online_received = Decimal("0.00")
+        # 1. Calculate Verified Pre-December 2026 Historical Balance (up to November 2026, < '2026-12')
+        pre_dec_2026_fee_income = Decimal("0.00")
+        pre_dec_2026_other_income = Decimal("0.00")
+        pre_dec_2026_expenses = Decimal("0.00")
 
-        daily_income = Decimal("0.00")
-        monthly_income = Decimal("0.00")
-        yearly_income = Decimal("0.00")
-
-        monthly_cash = Decimal("0.00")
-        monthly_online = Decimal("0.00")
-
-        twelve_months_flow: dict[str, dict[str, Any]] = {
-            f"{year}-{m:02d}": {
-                "month_year": f"{year}-{m:02d}",
-                "month_label": format_month_label(f"{year}-{m:02d}"),
-                "income": 0.0,
-                "cash_income": 0.0,
-                "online_income": 0.0,
-                "expenses": 0.0,
-                "balance": 0.0,
-            }
-            for m in range(1, 13)
-        }
-
+        post_start_fps: list[dict[str, Any]] = []
         for fp in paid_fps:
             amt = Decimal(str(fp.get("amount", 0))).quantize(Decimal("0.01"))
-            m_yr = str(fp.get("month_year") or "")
-            mode = str(fp.get("payment_mode") or "").upper()
-            if not mode:
-                ref = str(fp.get("razorpay_payment_id") or "")
-                mode = (
-                    "CASH"
-                    if ref.startswith(("CASH", "ADMIN", "OFFLINE", "CSV"))
-                    else "ONLINE"
+            if amt <= Decimal("0.00"):
+                continue
+            m_yr = str(fp.get("month_year") or "").strip()[:7]
+            if not m_yr or len(m_yr) != 7 or "-" not in m_yr:
+                p_dt = fp.get("payment_date")
+                p_dt_str = (
+                    p_dt.strftime("%Y-%m-%d")
+                    if isinstance(p_dt, datetime)
+                    else str(p_dt or "")[:10]
                 )
-            is_cash = mode == "CASH"
+                m_yr = p_dt_str[:7] if len(p_dt_str) >= 7 else start_month
 
-            p_date = fp.get("payment_date")
-            p_date_str = (
-                p_date.strftime("%Y-%m-%d")
-                if isinstance(p_date, datetime)
-                else str(p_date or "")[:10]
-            )
-
-            total_income += amt
-            if is_cash:
-                total_cash_received += amt
+            if m_yr < start_month:
+                pre_dec_2026_fee_income += amt
             else:
-                total_online_received += amt
+                post_start_fps.append((m_yr, amt, fp))
 
-            if p_date_str == target_date:
-                daily_income += amt
+        post_start_other_incomes: list[tuple[str, Decimal, dict[str, Any]]] = []
+        for inc in all_other_incomes:
+            amt = Decimal(str(inc.get("amount", 0))).quantize(Decimal("0.01"))
+            if amt <= Decimal("0.00"):
+                continue
+            inc_date = str(inc.get("income_date") or "")[:10]
+            m_yr = str(inc.get("month_year") or inc_date[:7]).strip()[:7]
+            if not m_yr or len(m_yr) != 7:
+                m_yr = start_month
+            if m_yr < start_month:
+                pre_dec_2026_other_income += amt
+            else:
+                post_start_other_incomes.append((m_yr, amt, inc))
 
-            if m_yr == target_month:
-                monthly_income += amt
-                if is_cash:
-                    monthly_cash += amt
-                else:
-                    monthly_online += amt
-
-            if m_yr.startswith(year_prefix):
-                yearly_income += amt
-                if m_yr in twelve_months_flow:
-                    twelve_months_flow[m_yr]["income"] = round(
-                        twelve_months_flow[m_yr]["income"] + float(amt), 2
-                    )
-                    if is_cash:
-                        twelve_months_flow[m_yr]["cash_income"] = round(
-                            twelve_months_flow[m_yr]["cash_income"] + float(amt), 2
-                        )
-                    else:
-                        twelve_months_flow[m_yr]["online_income"] = round(
-                            twelve_months_flow[m_yr]["online_income"] + float(amt), 2
-                        )
-
-        total_expenses = Decimal("0.00")
-        daily_expenses = Decimal("0.00")
-        monthly_expenses = Decimal("0.00")
-        yearly_expenses = Decimal("0.00")
-
+        post_start_expenses: list[tuple[str, Decimal, dict[str, Any]]] = []
         for exp in all_expenses:
             amt = Decimal(str(exp.get("amount", 0))).quantize(Decimal("0.01"))
+            if amt <= Decimal("0.00"):
+                continue
             e_date = str(exp.get("expense_date") or "")[:10]
-            e_month = e_date[:7]
+            e_month = e_date[:7] if len(e_date) >= 7 else start_month
+            if e_month < start_month:
+                pre_dec_2026_expenses += amt
+            else:
+                post_start_expenses.append((e_month, amt, exp))
 
-            total_expenses += amt
-            if e_date == target_date:
-                daily_expenses += amt
-            if e_month == target_month:
-                monthly_expenses += amt
-            if e_date.startswith(year_prefix):
-                yearly_expenses += amt
-                if e_month in twelve_months_flow:
-                    twelve_months_flow[e_month]["expenses"] = round(
-                        twelve_months_flow[e_month]["expenses"] + float(amt), 2
-                    )
+        computed_pre_dec_balance = (
+            pre_dec_2026_fee_income + pre_dec_2026_other_income - pre_dec_2026_expenses
+        ).quantize(Decimal("0.01"))
 
-        for m_entry in twelve_months_flow.values():
-            m_entry["balance"] = round(m_entry["income"] - m_entry["expenses"], 2)
+        settings_doc = (
+            self._db["system_settings"].find_one({"id": "global_settings"}) or {}
+        )
+        custom_opening_raw = settings_doc.get("cashflow_dec_2026_opening_balance")
+        has_custom_opening = custom_opening_raw is not None
+        opening_balance_dec_2026 = (
+            Decimal(str(custom_opening_raw)).quantize(Decimal("0.01"))
+            if has_custom_opening
+            else computed_pre_dec_balance
+        )
+        opening_balance_notes = str(
+            settings_doc.get("cashflow_opening_balance_notes") or ""
+        )
+
+        # 2. Determine dynamic lifetime month range starting from 2026-12 through all active/future years
+        recorded_months: set[str] = {start_month, target_month}
+        for m_yr, _, _ in post_start_fps:
+            recorded_months.add(m_yr)
+        for m_yr, _, _ in post_start_other_incomes:
+            recorded_months.add(m_yr)
+        for m_yr, _, _ in post_start_expenses:
+            recorded_months.add(m_yr)
+
+        max_recorded_year = max(
+            int(m.split("-")[0])
+            for m in recorded_months
+            if "-" in m and m.split("-")[0].isdigit()
+        )
+        current_wall_year = max(now_utc.year, 2026)
+        horizon_year = max(max_recorded_year, selected_year, current_wall_year + 1)
+
+        # Build ordered list of all months from 2026-12 through horizon_year-12
+        all_lifetime_months: list[str] = ["2026-12"]
+        for yr in range(2027, horizon_year + 1):
+            for m_num in range(1, 13):
+                all_lifetime_months.append(f"{yr}-{m_num:02d}")
+
+        # Available years in UI selector (starts at 2026, extends dynamically with no fixed cap)
+        available_years = list(range(2026, max(horizon_year + 2, 2030)))
+
+        # Initialize monthly buckets
+        monthly_buckets: dict[str, dict[str, Any]] = {}
+        for m_key in all_lifetime_months:
+            yr_str, mn_str = m_key.split("-")
+            monthly_buckets[m_key] = {
+                "month_year": m_key,
+                "month_label": format_month_label(m_key),
+                "payment_month": MONTH_NAMES.get(mn_str, mn_str),
+                "payment_month_num": mn_str,
+                "payment_year": int(yr_str),
+                "opening_balance": Decimal("0.00"),
+                "fee_collection": Decimal("0.00"),
+                "cash_income": Decimal("0.00"),
+                "online_income": Decimal("0.00"),
+                "other_income": Decimal("0.00"),
+                "total_income": Decimal("0.00"),
+                "total_expenses": Decimal("0.00"),
+                "net_cash_flow": Decimal("0.00"),
+                "closing_balance": Decimal("0.00"),
+                "transaction_count": 0,
+            }
+
+        # 3. Build unified chronological transaction ledger starting from 2026-12
+        raw_ledger_events: list[dict[str, Any]] = []
+
+        for m_yr, amt, fp in post_start_fps:
+            s_key = str(fp.get("student_key") or "")
+            s_code = str(fp.get("student_id") or "").strip()
+            s_doc = students_by_uuid.get(s_key) or (
+                students_by_code.get(s_code.upper()) if s_code else None
+            )
+            resolved_student_name = (
+                str(fp.get("student_name") or "").strip()
+                or (str(s_doc.get("name") or "").strip() if s_doc else "")
+                or "Enrolled Student"
+            )
+            resolved_student_id = (
+                s_code
+                or (str(s_doc.get("student_id") or "").strip() if s_doc else "")
+                or "—"
+            )
+            course_label = (
+                str(fp.get("course") or "").strip()
+                or (str(s_doc.get("course") or "").strip() if s_doc else "")
+                or "CERT"
+            )
+
+            raw_mode = str(fp.get("payment_mode") or "").strip().upper()
+            ref_id = str(
+                fp.get("invoice_number")
+                or fp.get("razorpay_payment_id")
+                or fp.get("reference")
+                or ""
+            ).strip()
+            if not raw_mode:
+                raw_mode = (
+                    "RAZORPAY"
+                    if str(fp.get("razorpay_payment_id") or "").startswith("pay_")
+                    else "CASH"
+                )
+            is_cash = raw_mode == "CASH"
+
+            p_dt = fp.get("payment_date") or fp.get("invoice_date")
+            if isinstance(p_dt, datetime):
+                tx_date = p_dt.strftime("%Y-%m-%d")
+                tx_sort_ts = p_dt.isoformat()
+            else:
+                p_str = str(p_dt or "").strip()
+                tx_date = p_str[:10] if len(p_str) >= 10 else f"{m_yr}-01"
+                tx_sort_ts = p_str or f"{m_yr}-01T00:00:00"
+
+            # Ensure transactions belonging to month_year >= 2026-12 have a transaction date >= 2026-12-01
+            if tx_date < "2026-12-01":
+                tx_date = f"{m_yr}-01"
+
+            yr_str, mn_str = m_yr.split("-")
+            month_name = MONTH_NAMES.get(mn_str, mn_str)
+
+            if m_yr in monthly_buckets:
+                b = monthly_buckets[m_yr]
+                b["fee_collection"] += amt
+                if is_cash:
+                    b["cash_income"] += amt
+                else:
+                    b["online_income"] += amt
+                b["transaction_count"] += 1
+
+            raw_ledger_events.append(
+                {
+                    "id": str(fp.get("id") or uuid4()),
+                    "transaction_date": tx_date,
+                    "sort_key": (m_yr, tx_date, tx_sort_ts, 0),
+                    "transaction_type": "FEE_COLLECTION",
+                    "description": f"{resolved_student_name} — Tuition Fee ({month_name} {yr_str})",
+                    "student_name": resolved_student_name,
+                    "student_id": resolved_student_id,
+                    "course": course_label,
+                    "payment_month": month_name,
+                    "payment_month_num": mn_str,
+                    "payment_year": int(yr_str),
+                    "month_year": m_yr,
+                    "month_label": format_month_label(m_yr),
+                    "payment_mode": raw_mode,
+                    "reference": ref_id or f"FEE-{m_yr}",
+                    "invoice_number": fp.get("invoice_number"),
+                    "income_amount_dec": amt,
+                    "expense_amount_dec": Decimal("0.00"),
+                    "net_cash_flow_dec": amt,
+                    "recorded_by": str(
+                        fp.get("generated_by_name")
+                        or fp.get("received_by")
+                        or "Brightway Admin"
+                    ),
+                }
+            )
+
+        for m_yr, amt, inc in post_start_other_incomes:
+            inc_date = str(inc.get("income_date") or f"{m_yr}-01")[:10]
+            if inc_date < "2026-12-01":
+                inc_date = f"{m_yr}-01"
+            raw_mode = str(inc.get("payment_mode") or "CASH").strip().upper()
+            is_cash = raw_mode == "CASH"
+            yr_str, mn_str = m_yr.split("-")
+            month_name = MONTH_NAMES.get(mn_str, mn_str)
+
+            if m_yr in monthly_buckets:
+                b = monthly_buckets[m_yr]
+                b["other_income"] += amt
+                if is_cash:
+                    b["cash_income"] += amt
+                else:
+                    b["online_income"] += amt
+                b["transaction_count"] += 1
+
+            raw_ledger_events.append(
+                {
+                    "id": str(inc.get("id") or uuid4()),
+                    "transaction_date": inc_date,
+                    "sort_key": (
+                        m_yr,
+                        inc_date,
+                        str(inc.get("created_at") or inc_date),
+                        1,
+                    ),
+                    "transaction_type": "OTHER_INCOME",
+                    "description": str(inc.get("description") or "Other Income"),
+                    "student_name": str(inc.get("description") or "Other Income"),
+                    "student_id": str(inc.get("student_id") or "—"),
+                    "course": str(inc.get("category") or "OTHER_INCOME"),
+                    "payment_month": month_name,
+                    "payment_month_num": mn_str,
+                    "payment_year": int(yr_str),
+                    "month_year": m_yr,
+                    "month_label": format_month_label(m_yr),
+                    "payment_mode": raw_mode,
+                    "reference": str(inc.get("reference") or f"INC-{m_yr}"),
+                    "invoice_number": None,
+                    "income_amount_dec": amt,
+                    "expense_amount_dec": Decimal("0.00"),
+                    "net_cash_flow_dec": amt,
+                    "recorded_by": str(inc.get("recorded_by") or "SUPERADMIN"),
+                }
+            )
+
+        for m_yr, amt, exp in post_start_expenses:
+            e_date = str(exp.get("expense_date") or f"{m_yr}-01")[:10]
+            if e_date < "2026-12-01":
+                e_date = f"{m_yr}-01"
+            raw_mode = str(exp.get("payment_mode") or "CASH").strip().upper()
+            yr_str, mn_str = m_yr.split("-")
+            month_name = MONTH_NAMES.get(mn_str, mn_str)
+            cat_str = str(exp.get("category") or "INSTITUTE_EXPENSE")
+            ref_str = str(exp.get("reference") or f"EXP-{cat_str[:8]}-{str(exp.get('id') or '')[:6].upper()}")
+
+            if m_yr in monthly_buckets:
+                b = monthly_buckets[m_yr]
+                b["total_expenses"] += amt
+                b["transaction_count"] += 1
+
+            raw_ledger_events.append(
+                {
+                    "id": str(exp.get("id") or uuid4()),
+                    "transaction_date": e_date,
+                    "sort_key": (
+                        m_yr,
+                        e_date,
+                        str(exp.get("created_at") or e_date),
+                        2,
+                    ),
+                    "transaction_type": "EXPENSE",
+                    "description": f"{exp.get('description', 'Institute Expense')} ({cat_str})",
+                    "student_name": str(exp.get("description") or "Institute Expense"),
+                    "student_id": "—",
+                    "course": cat_str,
+                    "payment_month": month_name,
+                    "payment_month_num": mn_str,
+                    "payment_year": int(yr_str),
+                    "month_year": m_yr,
+                    "month_label": format_month_label(m_yr),
+                    "payment_mode": raw_mode,
+                    "reference": ref_str,
+                    "invoice_number": None,
+                    "income_amount_dec": Decimal("0.00"),
+                    "expense_amount_dec": amt,
+                    "net_cash_flow_dec": -amt,
+                    "recorded_by": str(exp.get("recorded_by") or "SUPERADMIN"),
+                }
+            )
+
+        # Sort events chronologically (oldest -> newest) to compute exact running balance from Dec 2026 Opening Balance
+        raw_ledger_events.sort(key=lambda ev: ev["sort_key"])
+
+        running_bal = opening_balance_dec_2026
+        all_transactions_chronological: list[dict[str, Any]] = []
+        for idx, ev in enumerate(raw_ledger_events, start=1):
+            running_bal = (running_bal + ev["net_cash_flow_dec"]).quantize(
+                Decimal("0.01")
+            )
+            all_transactions_chronological.append(
+                {
+                    "serial_no": idx,
+                    "id": ev["id"],
+                    "transaction_date": ev["transaction_date"],
+                    "transaction_type": ev["transaction_type"],
+                    "description": ev["description"],
+                    "student_name": ev["student_name"],
+                    "student_id": ev["student_id"],
+                    "course": ev["course"],
+                    "payment_month": ev["payment_month"],
+                    "payment_month_num": ev["payment_month_num"],
+                    "payment_year": ev["payment_year"],
+                    "month_year": ev["month_year"],
+                    "month_label": ev["month_label"],
+                    "payment_mode": ev["payment_mode"],
+                    "reference": ev["reference"],
+                    "invoice_number": ev["invoice_number"],
+                    "income_amount": float(ev["income_amount_dec"]),
+                    "expense_amount": float(ev["expense_amount_dec"]),
+                    "net_cash_flow": float(ev["net_cash_flow_dec"]),
+                    "running_balance": float(running_bal),
+                    "recorded_by": ev["recorded_by"],
+                }
+            )
+
+        # 4. Chain monthly Opening Balance -> Net Cash Flow -> Closing Balance across all lifetime months
+        rolling_month_opening = opening_balance_dec_2026
+        lifetime_monthly_list: list[dict[str, Any]] = []
+
+        lifetime_fee_collection = Decimal("0.00")
+        lifetime_other_income = Decimal("0.00")
+        lifetime_cash_income = Decimal("0.00")
+        lifetime_online_income = Decimal("0.00")
+        lifetime_total_expenses = Decimal("0.00")
+
+        yearly_agg: dict[int, dict[str, Any]] = {}
+
+        for m_key in all_lifetime_months:
+            b = monthly_buckets[m_key]
+            m_fee = b["fee_collection"]
+            m_other = b["other_income"]
+            m_total_inc = (m_fee + m_other).quantize(Decimal("0.01"))
+            m_exp = b["total_expenses"].quantize(Decimal("0.01"))
+            m_net = (m_total_inc - m_exp).quantize(Decimal("0.01"))
+            m_close = (rolling_month_opening + m_net).quantize(Decimal("0.01"))
+
+            lifetime_fee_collection += m_fee
+            lifetime_other_income += m_other
+            lifetime_cash_income += b["cash_income"]
+            lifetime_online_income += b["online_income"]
+            lifetime_total_expenses += m_exp
+
+            m_dict = {
+                "month_year": m_key,
+                "month_label": b["month_label"],
+                "payment_month": b["payment_month"],
+                "payment_month_num": b["payment_month_num"],
+                "payment_year": b["payment_year"],
+                "opening_balance": float(rolling_month_opening),
+                "fee_collection": float(m_fee),
+                "other_income": float(m_other),
+                "total_income": float(m_total_inc),
+                "income": float(m_total_inc),
+                "cash_income": float(b["cash_income"]),
+                "online_income": float(b["online_income"]),
+                "total_expenses": float(m_exp),
+                "expenses": float(m_exp),
+                "net_cash_flow": float(m_net),
+                "closing_balance": float(m_close),
+                "balance": float(m_close),
+                "transaction_count": b["transaction_count"],
+            }
+            lifetime_monthly_list.append(m_dict)
+
+            yr_num = b["payment_year"]
+            if yr_num not in yearly_agg:
+                yearly_agg[yr_num] = {
+                    "year": yr_num,
+                    "label": "2026 (From Dec 2026)" if yr_num == 2026 else str(yr_num),
+                    "opening_balance": float(rolling_month_opening),
+                    "fee_collection": Decimal("0.00"),
+                    "other_income": Decimal("0.00"),
+                    "total_income": Decimal("0.00"),
+                    "cash_income": Decimal("0.00"),
+                    "online_income": Decimal("0.00"),
+                    "total_expenses": Decimal("0.00"),
+                    "net_cash_flow": Decimal("0.00"),
+                    "closing_balance": float(m_close),
+                    "transaction_count": 0,
+                }
+            y_entry = yearly_agg[yr_num]
+            y_entry["fee_collection"] += m_fee
+            y_entry["other_income"] += m_other
+            y_entry["total_income"] += m_total_inc
+            y_entry["cash_income"] += b["cash_income"]
+            y_entry["online_income"] += b["online_income"]
+            y_entry["total_expenses"] += m_exp
+            y_entry["net_cash_flow"] += m_net
+            y_entry["closing_balance"] = float(m_close)
+            y_entry["transaction_count"] += b["transaction_count"]
+
+            rolling_month_opening = m_close
+
+        lifetime_total_income = (
+            lifetime_fee_collection + lifetime_other_income
+        ).quantize(Decimal("0.01"))
+        lifetime_net_cash_flow = (
+            lifetime_total_income - lifetime_total_expenses
+        ).quantize(Decimal("0.01"))
+        current_available_balance = (
+            opening_balance_dec_2026 + lifetime_net_cash_flow
+        ).quantize(Decimal("0.01"))
+
+        yearly_summaries: list[dict[str, Any]] = []
+        for yr_num in sorted(yearly_agg.keys()):
+            ye = yearly_agg[yr_num]
+            yearly_summaries.append(
+                {
+                    "year": ye["year"],
+                    "label": ye["label"],
+                    "opening_balance": ye["opening_balance"],
+                    "fee_collection": float(ye["fee_collection"]),
+                    "other_income": float(ye["other_income"]),
+                    "total_income": float(ye["total_income"]),
+                    "cash_income": float(ye["cash_income"]),
+                    "online_income": float(ye["online_income"]),
+                    "total_expenses": float(ye["total_expenses"]),
+                    "net_cash_flow": float(ye["net_cash_flow"]),
+                    "closing_balance": ye["closing_balance"],
+                    "transaction_count": ye["transaction_count"],
+                }
+            )
+
+        # 5. Filter transactions for the Statement table while preserving each row's true running_balance
+        filtered_transactions: list[dict[str, Any]] = []
+        for tx in reversed(all_transactions_chronological):
+            if norm_view_mode == "YEAR" and tx["payment_year"] != selected_year:
+                continue
+            if norm_view_mode == "MONTH" and tx["month_year"] != target_month:
+                continue
+            if filter_month and tx["month_year"] != filter_month:
+                continue
+            if norm_tx_type != "ALL" and tx["transaction_type"] != norm_tx_type:
+                continue
+            if norm_pay_mode != "ALL":
+                tx_mode = tx["payment_mode"].upper()
+                if norm_pay_mode == "ONLINE":
+                    if tx_mode == "CASH":
+                        continue
+                elif tx_mode != norm_pay_mode:
+                    continue
+            if norm_student_q:
+                haystack = f"{tx['student_name']} {tx['student_id']} {tx['description']} {tx['reference']}".lower()
+                if norm_student_q not in haystack:
+                    continue
+            filtered_transactions.append(tx)
+
+        # Resolve monthly breakdown for the requested view
+        if norm_view_mode == "YEAR":
+            visible_monthly_breakdown = [
+                m for m in lifetime_monthly_list if m["payment_year"] == selected_year
+            ]
+        elif norm_view_mode == "MONTH":
+            visible_monthly_breakdown = [
+                m for m in lifetime_monthly_list if m["month_year"] == target_month
+            ]
+        else:
+            # Show active months with transactions plus Dec 2026 and selected_year months
+            visible_monthly_breakdown = [
+                m
+                for m in lifetime_monthly_list
+                if m["month_year"] == start_month
+                or m["payment_year"] == selected_year
+                or m["transaction_count"] > 0
+            ]
+
+        selected_month_obj = next(
+            (m for m in lifetime_monthly_list if m["month_year"] == target_month),
+            lifetime_monthly_list[0],
+        )
+        selected_year_obj = next(
+            (y for y in yearly_summaries if y["year"] == selected_year),
+            yearly_summaries[0],
+        )
+
+        # Daily summary for target_date (within post-Dec 2026 lifetime ledger)
+        daily_inc = sum(
+            Decimal(str(tx["income_amount"]))
+            for tx in all_transactions_chronological
+            if tx["transaction_date"] == target_date
+        )
+        daily_exp = sum(
+            Decimal(str(tx["expense_amount"]))
+            for tx in all_transactions_chronological
+            if tx["transaction_date"] == target_date
+        )
 
         return {
-            "year": year,
+            "cashflow_start_month": start_month,
+            "cashflow_start_label": "December 2026",
+            "view_mode": norm_view_mode,
+            "year": selected_year,
+            "available_years": available_years,
             "active_month": target_month,
             "active_month_label": format_month_label(target_month),
             "target_date": target_date,
-            "total_income": float(total_income),
-            "total_expenses": float(total_expenses),
-            "total_balance": float(total_income - total_expenses),
-            "total_cash_received": float(total_cash_received),
-            "total_online_received": float(total_online_received),
+            # Opening Balance for December 2026 (End of November 2026)
+            "opening_balance_dec_2026": float(opening_balance_dec_2026),
+            "computed_pre_dec_2026_balance": float(computed_pre_dec_balance),
+            "pre_dec_2026_fee_income": float(pre_dec_2026_fee_income),
+            "pre_dec_2026_other_income": float(pre_dec_2026_other_income),
+            "pre_dec_2026_expenses": float(pre_dec_2026_expenses),
+            "has_custom_opening_balance": has_custom_opening,
+            "opening_balance_notes": opening_balance_notes,
+            # Lifetime Metrics Since December 2026
+            "lifetime_fee_collection": float(lifetime_fee_collection),
+            "lifetime_other_income": float(lifetime_other_income),
+            "lifetime_total_income": float(lifetime_total_income),
+            "lifetime_cash_income": float(lifetime_cash_income),
+            "lifetime_online_income": float(lifetime_online_income),
+            "lifetime_total_expenses": float(lifetime_total_expenses),
+            "lifetime_net_cash_flow": float(lifetime_net_cash_flow),
+            "current_available_balance": float(current_available_balance),
+            # Legacy top-level keys mapped to Lifetime Since Dec 2026
+            "total_income": float(lifetime_total_income),
+            "total_expenses": float(lifetime_total_expenses),
+            "total_balance": float(current_available_balance),
+            "total_cash_received": float(lifetime_cash_income),
+            "total_online_received": float(lifetime_online_income),
             "daily": {
                 "date": target_date,
-                "income": float(daily_income),
-                "expenses": float(daily_expenses),
-                "balance": float(daily_income - daily_expenses),
+                "income": float(daily_inc),
+                "expenses": float(daily_exp),
+                "balance": float(daily_inc - daily_exp),
             },
             "monthly": {
-                "month_year": target_month,
-                "month_label": format_month_label(target_month),
-                "income": float(monthly_income),
-                "cash_received": float(monthly_cash),
-                "online_received": float(monthly_online),
-                "expenses": float(monthly_expenses),
-                "balance": float(monthly_income - monthly_expenses),
+                "month_year": selected_month_obj["month_year"],
+                "month_label": selected_month_obj["month_label"],
+                "opening_balance": selected_month_obj["opening_balance"],
+                "fee_collection": selected_month_obj["fee_collection"],
+                "other_income": selected_month_obj["other_income"],
+                "income": selected_month_obj["total_income"],
+                "total_income": selected_month_obj["total_income"],
+                "cash_received": selected_month_obj["cash_income"],
+                "online_received": selected_month_obj["online_income"],
+                "expenses": selected_month_obj["total_expenses"],
+                "total_expenses": selected_month_obj["total_expenses"],
+                "net_cash_flow": selected_month_obj["net_cash_flow"],
+                "closing_balance": selected_month_obj["closing_balance"],
+                "balance": selected_month_obj["closing_balance"],
             },
             "yearly": {
-                "year": year,
-                "income": float(yearly_income),
-                "expenses": float(yearly_expenses),
-                "balance": float(yearly_income - yearly_expenses),
+                "year": selected_year_obj["year"],
+                "label": selected_year_obj["label"],
+                "opening_balance": selected_year_obj["opening_balance"],
+                "fee_collection": selected_year_obj["fee_collection"],
+                "other_income": selected_year_obj["other_income"],
+                "income": selected_year_obj["total_income"],
+                "total_income": selected_year_obj["total_income"],
+                "expenses": selected_year_obj["total_expenses"],
+                "total_expenses": selected_year_obj["total_expenses"],
+                "net_cash_flow": selected_year_obj["net_cash_flow"],
+                "closing_balance": selected_year_obj["closing_balance"],
+                "balance": selected_year_obj["closing_balance"],
             },
-            "monthly_breakdown": list(twelve_months_flow.values()),
-            "expenses": all_expenses[:200],
+            "yearly_summaries": yearly_summaries,
+            "monthly_breakdown": visible_monthly_breakdown,
+            "lifetime_monthly_breakdown": lifetime_monthly_list,
+            "transactions": filtered_transactions[:500],
+            "total_transaction_count": len(all_transactions_chronological),
+            "filtered_transaction_count": len(filtered_transactions),
+            "expenses": [
+                e
+                for _, _, e in sorted(
+                    post_start_expenses,
+                    key=lambda x: str(x[2].get("expense_date") or ""),
+                    reverse=True,
+                )
+            ][:200],
+            "other_incomes": [
+                inc
+                for _, _, inc in sorted(
+                    post_start_other_incomes,
+                    key=lambda x: str(x[2].get("income_date") or ""),
+                    reverse=True,
+                )
+            ][:200],
         }
 
     def add_expense(

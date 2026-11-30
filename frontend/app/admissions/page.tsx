@@ -196,7 +196,7 @@ export default function OnlineAdmissionPage() {
         <PublicHeader />
       </div>
 
-      <main className="flex-1 mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
+      <main className="flex-1 mx-auto w-full max-w-5xl px-4 pt-24 pb-10 sm:pt-28 sm:px-6">
         {/* Top Switcher & Print Controls */}
         <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
           <Link
