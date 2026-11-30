@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import {
   MapPin,
@@ -8,37 +7,27 @@ import {
   Clock,
   ArrowUpRight,
   ShieldCheck,
+  KeyRound,
+  GraduationCap,
   Mail,
-  Send,
-  CheckCircle2,
 } from "lucide-react";
 import { ACADEMY_CONTACT, BRIGHTWAY_PROGRAMS } from "@/lib/content";
 import { BrightwayCrestWordmark } from "@/components/ui/academy-primitives";
 
 /**
- * 15. Footer (`components/layout/public-footer.tsx`):
- * - Multi-column quiet-luxury footer with subtle gold top border, monogram "B" + serif wordmark,
- *   newsletter/updates field, diploma links, digital portal links, and campus directory.
+ * Clean, Well-Aligned Multi-Column Footer (`components/layout/public-footer.tsx`):
+ * - Uses official Brightway logo in the header/wordmark (`BrightwayCrestWordmark`).
+ * - Properly structured 4-column grid with clean text wrapping and zero column overlap.
  */
 export function PublicFooter() {
-  const [newsletterEmail, setNewsletterEmail] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
-
-  const handleSubscribe = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newsletterEmail.trim() || !newsletterEmail.includes("@")) return;
-    setSubscribed(true);
-    setNewsletterEmail("");
-  };
-
   return (
-    <footer className="relative bg-[#050F24] text-[#E6EEFB]/80">
-      {/* Subtle Gold Top Light-Path Border */}
+    <footer className="relative bg-[#030A18] text-[#E6EEFB]/85 border-t border-[#C9A227]/35">
+      {/* Subtle Gold Top Light-Path Hairline */}
       <div className="h-[1.5px] w-full gold-light-path" />
 
-      <div className="mx-auto max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 space-y-14">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10">
-          {/* Column 1 (4 cols): Wordmark, Tagline, Emblems & Campus Coordinates */}
+      <div className="mx-auto max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
+          {/* Column 1 (4 cols): Official Brightway Logo, Tagline & Affiliation */}
           <div className="lg:col-span-4 space-y-5">
             <Link href="/" className="inline-block">
               <BrightwayCrestWordmark dark />
@@ -48,68 +37,54 @@ export function PublicFooter() {
               “{ACADEMY_CONTACT.tagline}”
             </p>
 
-            <p className="text-xs leading-relaxed text-[#E6EEFB]/70 max-w-sm">
-              An institute of applied computing, desktop publishing, graphic
-              design, office management, chip-level hardware engineering, and
-              cyber security at Rajdanga Gold Park, Kolkata.
+            <p className="text-xs leading-relaxed text-[#E6EEFB]/70">
+              An authorized institute of applied computing, desktop publishing,
+              graphic design, office management, chip-level hardware
+              engineering, and cyber security at Rajdanga Gold Park, Kolkata.
             </p>
 
-            {/* Official Institutional Seals */}
-            <div className="flex items-center gap-2.5 pt-1">
-              <img
-                src="/brightway-logo.png"
-                alt="Brightway Official Emblem"
-                className="h-9 w-auto rounded-lg bg-white px-1.5 py-0.5 object-contain"
-              />
+            <div className="inline-flex items-center gap-3 rounded-2xl bg-[#0A1F44]/90 border border-white/10 px-3.5 py-2.5">
               <img
                 src="/rgycsm-logo.png"
                 alt="RGYCSM Official Seal"
-                className="h-9 w-auto rounded-lg bg-white p-0.5 object-contain"
+                className="h-8 w-8 rounded-lg bg-white p-0.5 object-contain shrink-0"
               />
-              <span className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#E8CF7A]">
-                ASC CENTRE WB-631 · ISO 9001:2015
-              </span>
-            </div>
-
-            <div className="space-y-1.5 text-xs text-[#E6EEFB]/75 pt-1">
-              <div className="flex items-center gap-2">
-                <MapPin className="h-3.5 w-3.5 text-[#E8CF7A] shrink-0" />
-                <span>{ACADEMY_CONTACT.address}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Phone className="h-3.5 w-3.5 text-[#E8CF7A] shrink-0" />
-                <span className="font-mono-tech">{ACADEMY_CONTACT.phone}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Clock className="h-3.5 w-3.5 text-[#E8CF7A] shrink-0" />
-                <span>Mon – Sat · Morning &amp; Evening Cohorts</span>
+              <div className="text-[11px] leading-tight">
+                <p className="font-semibold text-white">
+                  Affiliated to RGYCSM
+                </p>
+                <p className="font-mono-tech text-[10px] text-[#E8CF7A] mt-0.5">
+                  ASC CENTRE WB-631 · ISO 9001:2015
+                </p>
               </div>
             </div>
           </div>
 
-          {/* Column 2 (3 cols): Diploma Programmes */}
-          <div className="lg:col-span-3 space-y-3.5 text-xs">
+          {/* Column 2 (3 cols): Diploma Programmes (Properly wrapped, no overflow) */}
+          <div className="lg:col-span-3 space-y-4 text-xs">
             <h3 className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.22em] text-[#E8CF7A]">
               Diploma Programmes
             </h3>
-            <ul className="space-y-2">
-              {BRIGHTWAY_PROGRAMS.slice(0, 7).map((p) => (
+            <ul className="space-y-2.5">
+              {BRIGHTWAY_PROGRAMS.slice(0, 6).map((p) => (
                 <li key={p.code}>
                   <Link
                     href="/courses"
-                    className="hover:text-white transition-colors inline-flex items-center gap-1.5"
+                    className="group flex items-baseline gap-2 text-[#E6EEFB]/75 hover:text-white transition-colors"
                   >
-                    <span className="font-mono-tech text-[10.5px] text-[#E8CF7A]">
+                    <span className="font-mono-tech text-[10.5px] font-semibold text-[#E8CF7A] shrink-0 w-14">
                       {p.code}
                     </span>
-                    <span className="truncate">{p.title}</span>
+                    <span className="leading-snug group-hover:underline">
+                      {p.title}
+                    </span>
                   </Link>
                 </li>
               ))}
               <li className="pt-1">
                 <Link
                   href="/courses"
-                  className="font-semibold text-[#E8CF7A] hover:underline inline-flex items-center gap-1"
+                  className="inline-flex items-center gap-1 font-semibold text-[#E8CF7A] hover:underline"
                 >
                   <span>View All 12 Diploma Tracks</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -118,138 +93,139 @@ export function PublicFooter() {
             </ul>
           </div>
 
-          {/* Column 3 (2 cols): Academy & Digital Portals */}
-          <div className="lg:col-span-2 space-y-3.5 text-xs">
+          {/* Column 3 (2 cols): Navigation & Separate Portals */}
+          <div className="lg:col-span-2 space-y-4 text-xs">
             <h3 className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.22em] text-[#E8CF7A]">
-              Institution &amp; Portals
+              Portals &amp; Links
             </h3>
             <ul className="space-y-2.5">
               <li>
-                <Link href="/about" className="hover:text-white transition-colors">
-                  About &amp; Philosophy
+                <Link
+                  href="/about"
+                  className="text-[#E6EEFB]/75 hover:text-white transition-colors"
+                >
+                  Philosophy &amp; Charter
                 </Link>
               </li>
               <li>
-                <Link href="/courses" className="hover:text-white transition-colors">
-                  Academic Catalogue
+                <Link
+                  href="/courses"
+                  className="text-[#E6EEFB]/75 hover:text-white transition-colors"
+                >
+                  Diploma Catalogue
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/#gallery"
+                  className="text-[#E6EEFB]/75 hover:text-white transition-colors"
+                >
+                  Campus Photo Gallery
                 </Link>
               </li>
               <li>
                 <Link
                   href="/admissions"
-                  className="hover:text-white transition-colors"
+                  className="text-[#E6EEFB]/75 hover:text-white transition-colors"
                 >
                   Online Admission Form
                 </Link>
               </li>
-              <li>
-                <Link href="/contact" className="hover:text-white transition-colors">
-                  Labs &amp; Campus Map
-                </Link>
-              </li>
-              <li>
+              <li className="pt-1 border-t border-white/10">
                 <Link
                   href="/login"
-                  className="font-semibold text-white hover:text-[#E8CF7A] transition-colors inline-flex items-center gap-1"
+                  className="inline-flex items-center gap-1.5 font-semibold text-white hover:text-[#E8CF7A] transition-colors"
                 >
-                  <span>Student Self-Service Portal</span>
-                  <ArrowUpRight className="h-3 w-3 text-[#E8CF7A]" />
+                  <GraduationCap className="h-3.5 w-3.5 text-[#E8CF7A] shrink-0" />
+                  <span>Student Portal Login</span>
                 </Link>
               </li>
               <li>
                 <Link
                   href="/admin-login?mode=fee_admin"
-                  className="hover:text-white transition-colors inline-flex items-center gap-1.5"
+                  className="inline-flex items-center gap-1.5 text-[#E6EEFB]/80 hover:text-white transition-colors"
                 >
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#E8CF7A]" />
+                  <KeyRound className="h-3.5 w-3.5 text-[#E8CF7A] shrink-0" />
                   <span>Fee Admin Login</span>
                 </Link>
               </li>
               <li>
                 <Link
                   href="/admin-login?mode=super_admin"
-                  className="hover:text-white transition-colors inline-flex items-center gap-1.5"
+                  className="inline-flex items-center gap-1.5 text-[#E6EEFB]/80 hover:text-white transition-colors"
                 >
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#E8CF7A]" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#E8CF7A] shrink-0" />
                   <span>Super Admin Login</span>
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Column 4 (3 cols): Prospectus & Academic Updates Newsletter */}
+          {/* Column 4 (3 cols): Campus Coordinates & Direct Contact */}
           <div className="lg:col-span-3 space-y-4 text-xs">
             <h3 className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.22em] text-[#E8CF7A]">
-              Academic Dispatch
+              Campus Directory
             </h3>
-            <p className="text-[#E6EEFB]/70 leading-relaxed">
-              Receive batch intake dates, examination schedules, and new
-              laboratory workshop announcements.
-            </p>
 
-            {subscribed ? (
-              <div className="rounded-2xl bg-[#0A1F44] border border-[#C9A227]/40 p-3.5 flex items-center gap-2 text-xs text-[#E8CF7A]">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>Subscribed to Brightway academic notices.</span>
+            <div className="space-y-3 text-[#E6EEFB]/80">
+              <div className="flex items-start gap-2.5">
+                <MapPin className="h-4 w-4 text-[#E8CF7A] shrink-0 mt-0.5" />
+                <span className="leading-relaxed">
+                  {ACADEMY_CONTACT.address}
+                </span>
               </div>
-            ) : (
-              <form onSubmit={handleSubscribe} className="space-y-2">
-                <div className="relative">
-                  <input
-                    type="email"
-                    required
-                    value={newsletterEmail}
-                    onChange={(e) => setNewsletterEmail(e.target.value)}
-                    placeholder="Enter your email address"
-                    aria-label="Email address for academic updates"
-                    className="w-full rounded-full bg-[#0A1F44] border border-white/15 pl-4 pr-11 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-[#E8CF7A] focus:outline-hidden"
-                  />
-                  <button
-                    type="submit"
-                    aria-label="Subscribe"
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-[#C9A227] text-[#050F24] hover:bg-[#E8CF7A] cursor-pointer"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </form>
-            )}
 
-            <div className="pt-2 flex items-center gap-2.5">
-              <a
-                href={`mailto:${ACADEMY_CONTACT.email}`}
-                aria-label="Email Brightway Computer Academy"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#0A1F44] text-[#E8CF7A] hover:border-[#E8CF7A]"
-              >
-                <Mail className="h-4 w-4" strokeWidth={1.5} />
-              </a>
-              <a
-                href={`tel:${ACADEMY_CONTACT.phoneRaw}`}
-                aria-label="Call Brightway Computer Academy"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#0A1F44] text-[#E8CF7A] hover:border-[#E8CF7A]"
-              >
-                <Phone className="h-4 w-4" strokeWidth={1.5} />
-              </a>
+              <div className="flex items-center gap-2.5">
+                <Phone className="h-4 w-4 text-[#E8CF7A] shrink-0" />
+                <a
+                  href={`tel:${ACADEMY_CONTACT.phoneRaw}`}
+                  className="font-mono-tech font-semibold text-white hover:text-[#E8CF7A]"
+                >
+                  {ACADEMY_CONTACT.phone}
+                </a>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <Mail className="h-4 w-4 text-[#E8CF7A] shrink-0" />
+                <a
+                  href={`mailto:${ACADEMY_CONTACT.email}`}
+                  className="hover:text-white break-all"
+                >
+                  {ACADEMY_CONTACT.email}
+                </a>
+              </div>
+
+              <div className="flex items-start gap-2.5">
+                <Clock className="h-4 w-4 text-[#E8CF7A] shrink-0 mt-0.5" />
+                <span className="leading-relaxed">
+                  Mon – Sat · 8:00 AM – 8:00 PM (Morning &amp; Evening Lab
+                  Cohorts)
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-2">
               <a
                 href={ACADEMY_CONTACT.googleMapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Brightway Campus on Google Maps"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#0A1F44] text-[#E8CF7A] hover:border-[#E8CF7A]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A227]/40 bg-[#0A1F44] hover:bg-[#112F87] px-4 py-2 text-xs font-semibold text-[#E8CF7A] transition-colors"
               >
-                <MapPin className="h-4 w-4" strokeWidth={1.5} />
+                <MapPin className="h-3.5 w-3.5" />
+                <span>Open in Google Maps</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
               </a>
             </div>
           </div>
         </div>
 
-        {/* Bottom Legal & Copyright Strip */}
-        <div className="pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-[#E6EEFB]/55">
+        {/* Bottom Copyright & Metadata Bar */}
+        <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-[#E6EEFB]/60">
           <p>
             &copy; {new Date().getFullYear()} Brightway Computer Academy
             (Brightway Computer Education). All rights reserved.
           </p>
-          <div className="flex flex-wrap items-center gap-5 font-mono-tech">
+          <div className="flex flex-wrap items-center gap-4 font-mono-tech">
             <span>WHERE CODE BECOMES CRAFT</span>
             <span className="text-[#C9A227]">·</span>
             <span>ASC WB-631</span>

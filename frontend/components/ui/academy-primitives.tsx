@@ -24,7 +24,7 @@ import {
 import type { ProgramIconName } from "@/lib/content";
 
 /**
- * 1. Continuous Gold Monogram "B" + Serif Wordmark "Brightway" / "COMPUTER ACADEMY"
+ * 1. Official Brightway Logo + Serif Wordmark "Brightway" / "COMPUTER ACADEMY"
  */
 export function BrightwayCrestWordmark({
   dark = false,
@@ -35,45 +35,18 @@ export function BrightwayCrestWordmark({
 }) {
   return (
     <div className="inline-flex items-center gap-3 select-none">
-      {/* Monogram "B" formed from a single continuous gold line inside a soft-UI tile */}
       <div
-        className={`relative flex shrink-0 items-center justify-center rounded-2xl ${
-          compact ? "h-9 w-9" : "h-10 w-10"
-        } ${
+        className={`relative flex shrink-0 items-center justify-center rounded-xl bg-white px-2 py-1 ${
           dark
-            ? "bg-[#0A1F44] border border-[#C9A227]/40 shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
-            : "icon-tile-gold"
+            ? "border border-[#C9A227]/45 shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
+            : "border border-[#0A1F44]/10 shadow-[4px_4px_12px_rgba(10,31,68,0.07),-3px_-3px_10px_rgba(255,255,255,0.9)]"
         }`}
       >
-        <svg
-          viewBox="0 0 48 48"
-          className={compact ? "h-5 w-5" : "h-6 w-6"}
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient
-              id="bwMonogramGold"
-              x1="6"
-              y1="6"
-              x2="42"
-              y2="42"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0%" stopColor="#C9A227" />
-              <stop offset="55%" stopColor="#E8CF7A" />
-              <stop offset="100%" stopColor="#C9A227" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M15 37 V11 H26.5 C31 11 33.8 13.6 33.8 17.2 C33.8 20.4 31.3 22.8 27 23.5 C32.2 24 35 26.8 35 30.8 C35 34.8 31.4 37 26.2 37 H12.5"
-            stroke="url(#bwMonogramGold)"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <img
+          src="/brightway-logo.png"
+          alt="Brightway Computer Academy"
+          className={`${compact ? "h-7 sm:h-8" : "h-8 sm:h-9"} w-auto object-contain`}
+        />
       </div>
 
       {/* Serif Wordmark + Widely Letter-Spaced Uppercase Subtitle */}

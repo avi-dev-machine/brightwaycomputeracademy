@@ -4,7 +4,6 @@ import { PublicHeader } from "@/components/layout/public-header";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { AboutPhilosophySection } from "@/components/sections/AboutPhilosophySection";
 import { CampusGallerySection } from "@/components/sections/CampusGallerySection";
-import { OutcomesSection } from "@/components/sections/OutcomesSection";
 import { FinalCtaSection } from "@/components/sections/FinalCtaSection";
 
 export default function AboutPage() {
@@ -15,7 +14,6 @@ export default function AboutPage() {
       <main className="flex-1 pt-20">
         <AboutPhilosophySection />
         <CampusGallerySection />
-        <OutcomesSection />
         <FinalCtaSection />
       </main>
 

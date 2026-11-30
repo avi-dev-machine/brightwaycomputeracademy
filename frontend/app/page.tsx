@@ -8,7 +8,6 @@ import { TrustStripSection } from "@/components/sections/TrustStripSection";
 import { AboutPhilosophySection } from "@/components/sections/AboutPhilosophySection";
 import { ProgramsSection } from "@/components/sections/ProgramsSection";
 import { CampusGallerySection } from "@/components/sections/CampusGallerySection";
-import { OutcomesSection } from "@/components/sections/OutcomesSection";
 import { TestimonialsSection } from "@/components/sections/TestimonialsSection";
 import { AdmissionsProcessSection } from "@/components/sections/AdmissionsProcessSection";
 import { FaqSection } from "@/components/sections/FaqSection";
@@ -28,7 +27,7 @@ export default function HomePage() {
       <PublicHeader />
 
       <main className="flex-1">
-        {/* Hero Section with Quiet-Luxury Computer Workstation Photograph */}
+        {/* Hero Section with Unboxed Architectural Line-Drawing Computer Workstation */}
         <HeroSection />
 
         {/* Trust Strip Marquee */}
@@ -42,9 +41,6 @@ export default function HomePage() {
 
         {/* Dynamic Super Admin Photo Gallery (Bento Grid + Carousel + Lightbox) */}
         <CampusGallerySection />
-
-        {/* Outcomes Section (Deep Navy + Animated Gold Serif Numerals) */}
-        <OutcomesSection />
 
         {/* Student Testimonials Carousel */}
         <TestimonialsSection />
