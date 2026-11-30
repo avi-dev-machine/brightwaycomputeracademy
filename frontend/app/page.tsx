@@ -7,11 +7,8 @@ import { HeroSection } from "@/components/sections/HeroSection";
 import { TrustStripSection } from "@/components/sections/TrustStripSection";
 import { AboutPhilosophySection } from "@/components/sections/AboutPhilosophySection";
 import { ProgramsSection } from "@/components/sections/ProgramsSection";
-import { WhyUsBentoSection } from "@/components/sections/WhyUsBentoSection";
-import { LearningPathSection } from "@/components/sections/LearningPathSection";
-import { LabsCampusSection } from "@/components/sections/LabsCampusSection";
+import { CampusGallerySection } from "@/components/sections/CampusGallerySection";
 import { OutcomesSection } from "@/components/sections/OutcomesSection";
-import { FacultySection } from "@/components/sections/FacultySection";
 import { TestimonialsSection } from "@/components/sections/TestimonialsSection";
 import { AdmissionsProcessSection } from "@/components/sections/AdmissionsProcessSection";
 import { FaqSection } from "@/components/sections/FaqSection";
@@ -23,7 +20,6 @@ export const rgycsmCourses = BRIGHTWAY_PROGRAMS;
 
 /**
  * Flagship Marketing Website for Brightway Computer Academy ("Where Code Becomes Craft").
- * Assembles all 15 modular sections in the specified rhythm (ivory -> white -> tinted blue-100 -> navy).
  */
 export default function HomePage() {
   return (
@@ -32,47 +28,37 @@ export default function HomePage() {
       <PublicHeader />
 
       <main className="flex-1">
-        {/* 2. Hero Section with 3D Glass-and-Gold Crystalline Neural Lattice */}
+        {/* Hero Section with Quiet-Luxury Computer Workstation Photograph */}
         <HeroSection />
 
-        {/* 3. Trust Strip Marquee */}
+        {/* Trust Strip Marquee */}
         <TrustStripSection />
 
-        {/* 4. About / Philosophy Split Layout */}
+        {/* Philosophy Section (Clean Editorial Layout, No Diagram) */}
         <AboutPhilosophySection />
 
-        {/* 5. Filterable 12-Course Catalogue + 3 Flagships + Goal Helper + Syllabus Dialog */}
+        {/* 12-Course Filterable Diploma Catalogue + Goal Helper + Syllabus Dialog */}
         <ProgramsSection />
 
-        {/* 6. Why Us Asymmetric Bento Grid */}
-        <WhyUsBentoSection />
+        {/* Dynamic Super Admin Photo Gallery (Bento Grid + Carousel + Lightbox) */}
+        <CampusGallerySection />
 
-        {/* 7. Five-Stage Learning Path Timeline */}
-        <LearningPathSection />
-
-        {/* 8. Labs & Campus Horizontal Gallery */}
-        <LabsCampusSection />
-
-        {/* 9. Outcomes Section (Deep Navy + Animated Gold Serif Numerals) */}
+        {/* Outcomes Section (Deep Navy + Animated Gold Serif Numerals) */}
         <OutcomesSection />
 
-        {/* 10. Faculty Section */}
-        <FacultySection />
-
-        {/* 11. Student Testimonials Carousel */}
+        {/* Student Testimonials Carousel */}
         <TestimonialsSection />
 
-        {/* 12. 4-Step Admissions Process */}
+        {/* 4-Step Admissions Process */}
         <AdmissionsProcessSection />
 
-        {/* 13. FAQ Accordion */}
+        {/* FAQ Accordion */}
         <FaqSection />
 
-        {/* 14. Final CTA Band & Validated Enquiry Form */}
+        {/* Final CTA Band & Functional WhatsApp Enquiry Form (+91 8013554924) */}
         <FinalCtaSection />
       </main>
 
-      {/* 15. Multi-Column Quiet-Luxury Footer */}
       <PublicFooter />
 
       {/* EducationalOrganization JSON-LD Structured Data */}

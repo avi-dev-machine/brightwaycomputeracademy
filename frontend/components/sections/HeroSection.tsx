@@ -1,8 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Compass, GraduationCap } from "lucide-react";
-import { NeuralLatticeVisual } from "@/components/three/NeuralLatticeVisual";
+import {
+  ArrowUpRight,
+  Compass,
+  GraduationCap,
+  ShieldCheck,
+  PenTool,
+  CircuitBoard,
+} from "lucide-react";
 import { ScrollReveal } from "@/components/ui/academy-primitives";
 
 /**
@@ -10,10 +16,10 @@ import { ScrollReveal } from "@/components/ui/academy-primitives";
  * - Two columns on desktop over `--ivory` (#F7F9FD) with soft radial blue glow,
  *   4% dot-matrix texture, and gold light flare.
  * - Left: Eyebrow with gold hairline, large Cormorant Garamond headline, one-sentence subhead,
- *   two CTAs (primary "Apply for Admission" in blue with gold shimmer; secondary "Explore Programs"
- *   as glass ghost), and a slim trust row.
- * - Right: 3D glass-and-gold Crystalline Neural Lattice inside a soft-UI/glass frame with
- *   floating glass chips ("Graphic Design", "Chip-Level Labs", "Cyber Security").
+ *   CTAs ("Apply for Admission", "Explore Programs", plus separate "Student Login" & "Admin Portal" links),
+ *   and slim trust row.
+ * - Right: Quiet-luxury AI editorial computer workstation image (`/images/hero-workstation.jpg`)
+ *   framed inside a Soft-UI / Glass frame with a faint gold hairline and subtle floating glass tags.
  */
 export function HeroSection() {
   return (
@@ -30,7 +36,7 @@ export function HeroSection() {
 
       <div className="relative z-10 mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-          {/* Left Column: Eyebrow, Large Serif Headline, One-Sentence Subhead, 2 CTAs & Slim Trust Row */}
+          {/* Left Column: Eyebrow, Large Serif Headline, One-Sentence Subhead, CTAs & Slim Trust Row */}
           <div className="lg:col-span-7 space-y-7">
             <ScrollReveal>
               <div className="inline-flex items-center gap-3">
@@ -59,38 +65,54 @@ export function HeroSection() {
               </p>
             </ScrollReveal>
 
-            {/* Two Primary/Secondary CTAs + Quick Student Portal Pill */}
+            {/* Primary & Secondary CTAs */}
             <ScrollReveal delayMs={240}>
-              <div className="flex flex-wrap items-center gap-3.5 pt-1">
-                <Link
-                  href="/admissions"
-                  className="inline-flex items-center justify-center gap-2 rounded-full btn-primary-gold-shimmer px-7 py-3.5 text-sm font-semibold"
-                >
-                  <span>Apply for Admission</span>
-                  <ArrowUpRight className="h-4 w-4 text-[#E8CF7A]" />
-                </Link>
+              <div className="space-y-3 pt-1">
+                <div className="flex flex-wrap items-center gap-3.5">
+                  <Link
+                    href="/admissions"
+                    className="inline-flex items-center justify-center gap-2 rounded-full btn-primary-gold-shimmer px-7 py-3.5 text-sm font-semibold"
+                  >
+                    <span>Apply for Admission</span>
+                    <ArrowUpRight className="h-4 w-4 text-[#E8CF7A]" />
+                  </Link>
 
-                <a
-                  href="#programs"
-                  className="glass-panel inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold text-[#0A1F44] hover:border-[#C9A227]/50 transition-all"
-                >
-                  <Compass
-                    className="h-4 w-4 text-[#1D4ED8]"
-                    strokeWidth={1.5}
-                  />
-                  <span>Explore Programs</span>
-                </a>
+                  <a
+                    href="#programs"
+                    className="glass-panel inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold text-[#0A1F44] hover:border-[#C9A227]/50 transition-all"
+                  >
+                    <Compass
+                      className="h-4 w-4 text-[#1D4ED8]"
+                      strokeWidth={1.5}
+                    />
+                    <span>Explore Programs</span>
+                  </a>
+                </div>
 
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-1.5 rounded-full px-4 py-3 text-xs font-semibold text-[#0A1F44]/75 hover:text-[#1D4ED8] transition-colors"
-                >
-                  <GraduationCap
-                    className="h-4 w-4 text-[#C9A227]"
-                    strokeWidth={1.5}
-                  />
-                  <span>Student Portal Sign In &rarr;</span>
-                </Link>
+                {/* Separate Student Portal & Admin Portal Quick Buttons */}
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#0A1F44]/12 bg-white px-4 py-2 text-xs font-semibold text-[#0A1F44] hover:border-[#1D4ED8] transition-colors"
+                  >
+                    <GraduationCap
+                      className="h-3.5 w-3.5 text-[#1D4ED8]"
+                      strokeWidth={1.5}
+                    />
+                    <span>Student Portal Login</span>
+                  </Link>
+
+                  <Link
+                    href="/admin-login"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A227]/40 bg-[#FBF7EA] px-4 py-2 text-xs font-semibold text-[#0A1F44] hover:border-[#C9A227] transition-colors"
+                  >
+                    <ShieldCheck
+                      className="h-3.5 w-3.5 text-[#C9A227]"
+                      strokeWidth={1.5}
+                    />
+                    <span>Admin Portal (Fee &amp; Super Admin)</span>
+                  </Link>
+                </div>
               </div>
             </ScrollReveal>
 
@@ -133,10 +155,89 @@ export function HeroSection() {
             </ScrollReveal>
           </div>
 
-          {/* Right Column: Interactive 3D Glass-and-Gold Lattice inside Soft-UI Frame */}
+          {/* Right Column: Subtle Editorial Computer Workstation Photograph inside Soft-UI / Glass Frame */}
           <div className="lg:col-span-5">
             <ScrollReveal delayMs={180}>
-              <NeuralLatticeVisual />
+              <div className="relative mx-auto w-full max-w-[540px]">
+                {/* Soft Champagne Gold & Sapphire Ambient Backlight */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-5 rounded-[36px] opacity-75 blur-2xl"
+                  style={{
+                    background:
+                      "radial-gradient(circle at 60% 35%, rgba(232, 207, 122, 0.32), rgba(29, 78, 216, 0.12) 55%, transparent 78%)",
+                  }}
+                />
+
+                {/* Soft-UI Frame with Faint Gold Edge */}
+                <div className="relative overflow-hidden rounded-[28px] soft-card-gold p-4 sm:p-5">
+                  <div className="flex items-center justify-between border-b border-[#0A1F44]/[0.07] pb-3 mb-3">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full bg-[#C9A227]" />
+                      <span className="font-mono-tech text-[10.5px] uppercase tracking-[0.2em] text-[#0A1F44]/70">
+                        BRIGHTWAY // TERMINAL WORKSTATION
+                      </span>
+                    </div>
+                    <span className="font-mono-tech text-[10.5px] text-[#1D4ED8] font-medium">
+                      1 : 1 PRACTICAL LAB
+                    </span>
+                  </div>
+
+                  {/* AI-Generated Quiet-Luxury Workstation Photograph */}
+                  <div className="relative overflow-hidden rounded-2xl bg-[#E6EEFB]/40">
+                    <img
+                      src="/images/hero-workstation.jpg"
+                      alt="Brightway Computer Academy dedicated desktop workstation displaying editorial typography, design layout grids, and accounting ledgers"
+                      className="w-full h-[310px] sm:h-[370px] object-cover object-center transition-transform duration-700 hover:scale-[1.02]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050F24]/25 via-transparent to-transparent"
+                    />
+                  </div>
+
+                  <div className="mt-3 pt-3 border-t border-[#0A1F44]/[0.07] flex items-center justify-between text-[11px] font-mono-tech text-[#0A1F44]/65">
+                    <span>WHERE CODE BECOMES CRAFT</span>
+                    <span className="text-[#C9A227]">ASC CENTRE WB-631</span>
+                  </div>
+                </div>
+
+                {/* 3 Subtle Floating Glass Chips */}
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:mt-0">
+                  <div
+                    className="glass-panel rounded-full px-4 py-2 flex items-center gap-2 text-xs font-semibold text-[#0A1F44] sm:absolute sm:top-12 sm:-left-4"
+                    style={{ animation: "chip-drift-1 6s ease-in-out infinite" }}
+                  >
+                    <PenTool
+                      className="h-3.5 w-3.5 text-[#1D4ED8]"
+                      strokeWidth={1.5}
+                    />
+                    <span>Graphic Design</span>
+                  </div>
+
+                  <div
+                    className="glass-panel rounded-full px-4 py-2 flex items-center gap-2 text-xs font-semibold text-[#0A1F44] sm:absolute sm:top-1/2 sm:-right-4"
+                    style={{ animation: "chip-drift-2 7s ease-in-out infinite" }}
+                  >
+                    <CircuitBoard
+                      className="h-3.5 w-3.5 text-[#C9A227]"
+                      strokeWidth={1.5}
+                    />
+                    <span>Chip-Level Labs</span>
+                  </div>
+
+                  <div
+                    className="glass-panel rounded-full px-4 py-2 flex items-center gap-2 text-xs font-semibold text-[#0A1F44] sm:absolute sm:bottom-14 sm:left-4"
+                    style={{ animation: "chip-drift-3 6.5s ease-in-out infinite" }}
+                  >
+                    <ShieldCheck
+                      className="h-3.5 w-3.5 text-[#1D4ED8]"
+                      strokeWidth={1.5}
+                    />
+                    <span>Cyber Security</span>
+                  </div>
+                </div>
+              </div>
             </ScrollReveal>
           </div>
         </div>

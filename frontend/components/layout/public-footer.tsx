@@ -158,20 +158,20 @@ export function PublicFooter() {
               </li>
               <li>
                 <Link
-                  href="/login?mode=fee_admin"
+                  href="/admin-login?mode=fee_admin"
                   className="hover:text-white transition-colors inline-flex items-center gap-1.5"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 text-[#E8CF7A]" />
-                  <span>Fee Admin Desk</span>
+                  <span>Fee Admin Login</span>
                 </Link>
               </li>
               <li>
                 <Link
-                  href="/login?mode=super_admin"
+                  href="/admin-login?mode=super_admin"
                   className="hover:text-white transition-colors inline-flex items-center gap-1.5"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 text-[#E8CF7A]" />
-                  <span>Super Admin Portal</span>
+                  <span>Super Admin Login</span>
                 </Link>
               </li>
             </ul>

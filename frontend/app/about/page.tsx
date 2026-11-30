@@ -3,10 +3,8 @@
 import { PublicHeader } from "@/components/layout/public-header";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { AboutPhilosophySection } from "@/components/sections/AboutPhilosophySection";
-import { WhyUsBentoSection } from "@/components/sections/WhyUsBentoSection";
+import { CampusGallerySection } from "@/components/sections/CampusGallerySection";
 import { OutcomesSection } from "@/components/sections/OutcomesSection";
-import { FacultySection } from "@/components/sections/FacultySection";
-import { LabsCampusSection } from "@/components/sections/LabsCampusSection";
 import { FinalCtaSection } from "@/components/sections/FinalCtaSection";
 
 export default function AboutPage() {
@@ -16,10 +14,8 @@ export default function AboutPage() {
 
       <main className="flex-1 pt-20">
         <AboutPhilosophySection />
-        <WhyUsBentoSection />
+        <CampusGallerySection />
         <OutcomesSection />
-        <FacultySection />
-        <LabsCampusSection />
         <FinalCtaSection />
       </main>
 

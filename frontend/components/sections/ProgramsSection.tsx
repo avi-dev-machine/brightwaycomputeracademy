@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
-  Sparkles,
   X,
   CheckCircle2,
   Clock,
@@ -26,15 +25,13 @@ import {
 } from "@/components/ui/academy-primitives";
 
 /**
- * 5. Programs Section (`components/sections/ProgramsSection.tsx`):
+ * Programs Section (`components/sections/ProgramsSection.tsx`):
  * - Uses strictly the 12 approved diploma courses from Section 5 of the specification.
- * - Highlights the 3 Flagship programmes (`ADCA`, `DCAGD`, `ADCS`) as larger feature cards
- *   at the top with a faint gold edge.
+ * - Uniform presentation of all 12 diploma programmes (no separate "Flagship" block).
  * - Filterable course catalogue with pill tabs: All, Computer Applications, Design & Publishing,
  *   Office & Accounts, Hardware & Mobile, Security, Teaching.
  * - Interactive "Which course is right for me?" helper by goal (Job, Design, Hardware/Business, Teaching).
- * - Clicking any course opens a detailed Syllabus & Eligibility Dialog (using clearly marked `TBD`
- *   placeholders in `lib/content.ts` where client values are pending).
+ * - Clicking any course opens a detailed Syllabus & Eligibility Dialog.
  */
 export function ProgramsSection() {
   const [selectedCategory, setSelectedCategory] =
@@ -45,7 +42,6 @@ export function ProgramsSection() {
   const [activeProgramModal, setActiveProgramModal] =
     useState<AcademyProgram | null>(null);
 
-  const flagshipPrograms = BRIGHTWAY_PROGRAMS.filter((p) => p.flagship);
   const filteredPrograms =
     selectedCategory === "All"
       ? BRIGHTWAY_PROGRAMS
@@ -63,7 +59,7 @@ export function ProgramsSection() {
       id="programs"
       className="relative bg-[#F7F9FD] ivory-dot-grid py-20 sm:py-28 lg:py-36 border-b border-[#0A1F44]/[0.07]"
     >
-      <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8 space-y-16">
+      <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8 space-y-14">
         {/* Section Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <ScrollReveal>
@@ -94,70 +90,7 @@ export function ProgramsSection() {
         </div>
 
         {/* =================================================================
-            A. THREE FLAGSHIP PROGRAMMES (ADCA · DCAGD · ADCS) WITH GOLD EDGE
-           ================================================================= */}
-        <div className="space-y-5">
-          <div className="flex items-center justify-between">
-            <div className="inline-flex items-center gap-2.5">
-              <span className="h-2 w-2 rounded-full bg-[#C9A227]" />
-              <span className="font-mono-tech text-xs font-semibold uppercase tracking-[0.2em] text-[#0A1F44]">
-                FLAGSHIP DIPLOMA PROGRAMMES
-              </span>
-            </div>
-            <span className="font-mono-tech text-[11px] text-[#0A1F44]/60 hidden sm:inline">
-              ADCA · DCAGD · ADCS
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {flagshipPrograms.map((prog, idx) => (
-              <ScrollReveal key={prog.code} delayMs={idx * 90}>
-                <TiltCard
-                  goldEdge
-                  onClick={() => setActiveProgramModal(prog)}
-                  className="p-7 sm:p-8 h-full flex flex-col justify-between cursor-pointer group"
-                >
-                  <div className="space-y-5">
-                    <div className="flex items-center justify-between gap-3">
-                      <ProgramIconTile name={prog.icon} tone="gold" size="lg" />
-                      <div className="text-right">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FBF7EA] border border-[#C9A227]/35 px-3 py-1 font-mono-tech text-[10.5px] font-semibold text-[#0A1F44]">
-                          <Sparkles className="h-3 w-3 text-[#C9A227]" />
-                          FLAGSHIP · {prog.code}
-                        </span>
-                        <p className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#0A1F44]/55 mt-1">
-                          {prog.category}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      <h3 className="font-cormorant text-2xl sm:text-[26px] font-semibold leading-[1.18] text-[#0A1F44] group-hover:text-[#1D4ED8] transition-colors">
-                        {prog.title}
-                      </h3>
-                      <p className="text-sm text-[#0A1F44]/72 leading-[1.68]">
-                        {prog.summary}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="pt-6 mt-6 border-t border-[#0A1F44]/[0.08] flex items-center justify-between">
-                    <span className="font-mono-tech text-[11px] text-[#0A1F44]/65">
-                      {prog.labFormat}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] relative after:absolute after:left-0 after:-bottom-0.5 after:h-[1.5px] after:w-0 after:bg-[#C9A227] group-hover:after:w-full after:transition-all">
-                      <span>View details</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </span>
-                  </div>
-                </TiltCard>
-              </ScrollReveal>
-            ))}
-          </div>
-        </div>
-
-        {/* =================================================================
-            B. FILTERABLE 12-COURSE CATALOGUE (PILL TABS + SOFT-UI CARDS)
+            A. FILTERABLE 12-COURSE CATALOGUE (PILL TABS + SOFT-UI CARDS)
            ================================================================= */}
         <div className="space-y-8">
           {/* Pill Category Filter Tabs */}
@@ -192,16 +125,12 @@ export function ProgramsSection() {
             {filteredPrograms.map((prog, idx) => (
               <ScrollReveal key={prog.code} delayMs={(idx % 6) * 60}>
                 <TiltCard
-                  goldEdge={prog.flagship}
                   onClick={() => setActiveProgramModal(prog)}
                   className="p-6 sm:p-7 h-full flex flex-col justify-between cursor-pointer group"
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between gap-3">
-                      <ProgramIconTile
-                        name={prog.icon}
-                        tone={prog.flagship ? "gold" : "blue"}
-                      />
+                      <ProgramIconTile name={prog.icon} tone="blue" />
                       <div className="text-right">
                         <span className="inline-block rounded-full bg-[#E6EEFB] px-3 py-1 font-mono-tech text-xs font-semibold text-[#1D4ED8]">
                           {prog.code}
@@ -238,7 +167,7 @@ export function ProgramsSection() {
         </div>
 
         {/* =================================================================
-            C. "WHICH COURSE IS RIGHT FOR ME?" INTERACTIVE GOAL HELPER
+            B. "WHICH COURSE IS RIGHT FOR ME?" INTERACTIVE GOAL HELPER
            ================================================================= */}
         <ScrollReveal>
           <div className="rounded-[28px] soft-card-gold p-7 sm:p-10 space-y-8">
@@ -333,7 +262,7 @@ export function ProgramsSection() {
       </div>
 
       {/* =================================================================
-          D. COURSE DETAIL DIALOG (SYLLABUS, DURATION & ELIGIBILITY)
+          C. COURSE DETAIL DIALOG (SYLLABUS, DURATION & ELIGIBILITY)
          ================================================================= */}
       {activeProgramModal && (
         <div
@@ -351,7 +280,7 @@ export function ProgramsSection() {
               <div className="flex items-center gap-4">
                 <ProgramIconTile
                   name={activeProgramModal.icon}
-                  tone={activeProgramModal.flagship ? "gold" : "blue"}
+                  tone="blue"
                   size="lg"
                 />
                 <div>

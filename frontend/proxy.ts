@@ -55,10 +55,13 @@ export function proxy(request: NextRequest) {
   const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
 
-  const isAuthPage = pathname === "/login";
+  const isAuthPage =
+    pathname === "/login" ||
+    pathname === "/student-login" ||
+    pathname === "/admin-login";
   const isAdminRoute = pathname.startsWith("/admin");
   const isFeeAdminRoute = pathname.startsWith("/fee-admin");
-  const isStudentRoute = pathname.startsWith("/student");
+  const isStudentRoute = pathname.startsWith("/student") && !pathname.startsWith("/student-login");
 
   const decoded =
     (accessToken ? decodeBrightwayJwt(accessToken) : null) ||
@@ -76,7 +79,14 @@ export function proxy(request: NextRequest) {
   }
 
   if ((isAdminRoute || isFeeAdminRoute || isStudentRoute) && !decoded) {
-    const loginUrl = new URL("/login", request.url);
+    const targetLoginPath =
+      isAdminRoute || isFeeAdminRoute ? "/admin-login" : "/login";
+    const loginUrl = new URL(targetLoginPath, request.url);
+    if (isAdminRoute) {
+      loginUrl.searchParams.set("mode", "super_admin");
+    } else if (isFeeAdminRoute) {
+      loginUrl.searchParams.set("mode", "fee_admin");
+    }
     loginUrl.searchParams.set("redirect", pathname);
     return clearStaleCookies(NextResponse.redirect(loginUrl));
   }
@@ -107,5 +117,12 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/fee-admin/:path*", "/student/:path*", "/login"],
+  matcher: [
+    "/admin/:path*",
+    "/fee-admin/:path*",
+    "/student/:path*",
+    "/login",
+    "/student-login",
+    "/admin-login",
+  ],
 };

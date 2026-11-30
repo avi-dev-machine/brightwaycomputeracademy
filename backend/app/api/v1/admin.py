@@ -22,6 +22,7 @@ from app.dependencies import (
     AdminDep,
     ContainerDep,
     CurrentUserDep,
+    OptionalUserDep,
     SuperAdminDep,
     csv_import_service,
     payment_service,
@@ -935,7 +936,7 @@ def submit_online_admission(
 def list_student_photo_albums(
     container: ContainerDep,
     year: int | None = None,
-    _user: CurrentUserDep | None = None,
+    _user: OptionalUserDep = None,
 ) -> ApiResponse[list[dict[str, Any]]]:
     return ok(
         management_service(container).list_photo_albums(year=year, for_student=True)

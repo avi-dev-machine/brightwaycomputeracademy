@@ -68,11 +68,17 @@ function shouldEmitUnauthorized(requestPath?: string): boolean {
     clean.includes("/api/auth/session") ||
     clean.includes("/auth/login") ||
     clean.includes("/auth/google") ||
-    clean.includes("/cash-flow/unlock")
+    clean.includes("/cash-flow/unlock") ||
+    clean.includes("/albums")
   ) {
     return false;
   }
-  if (typeof window !== "undefined" && window.location.pathname === "/login") {
+  if (
+    typeof window !== "undefined" &&
+    (window.location.pathname === "/login" ||
+      window.location.pathname === "/student-login" ||
+      window.location.pathname === "/admin-login")
+  ) {
     return false;
   }
   return true;
