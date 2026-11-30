@@ -1,68 +1,49 @@
 import type { Metadata, Viewport } from "next";
 import {
-  Sora,
-  Inter,
+  Cormorant_Garamond,
+  Manrope,
   JetBrains_Mono,
-  Geist,
-  Geist_Mono,
-  Instrument_Serif,
 } from "next/font/google";
 import { Providers } from "@/providers";
-import SmoothScroll from "@/components/SmoothScroll";
 import "./globals.css";
 
-/** Headings typeface: Sora 600, tight tracking. */
-const sora = Sora({
-  variable: "--font-sora",
+/** Display headings: Cormorant Garamond (500–700), tight tracking, fluid scale. */
+const cormorant = Cormorant_Garamond({
+  variable: "--font-cormorant",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
   display: "swap",
 });
 
-/** Body typeface: Inter 400/500/600. */
-const inter = Inter({
-  variable: "--font-inter",
+/** Body & UI typeface: Manrope (400–700). */
+const manrope = Manrope({
+  variable: "--font-manrope",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
 
-/** Tiny labels only (e.g. ASC WB-631): JetBrains Mono. */
+/** Technical accents (labels, codes, stats, snippets): JetBrains Mono. */
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
   display: "swap",
-});
-
-/** Retained variables for internal admin/student portals. */
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const instrumentSerif = Instrument_Serif({
-  variable: "--font-instrument-serif",
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
 });
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | Brightway Computer Education",
+    template: "%s | Brightway Computer Academy",
     default:
-      "Brightway Computer Education — RGYCSM Certified Computer Courses in Kolkata",
+      "Brightway Computer Academy — Where Code Becomes Craft",
   },
   description:
-    "Learn Tally Prime with GST, Graphic DTP, Python, and Office Automation hands-on at your own 1:1 computer in Rajdanga Gold Park, Kolkata. Affiliated with RGYCSM (ASC WB-631, ISO 9001:2015).",
+    "Brightway Computer Academy offers professional diploma programmes in computer applications, desktop publishing, graphic design, office management & accounts, chip-level hardware engineering, mobile repair, multimedia, cyber security, and computer teaching.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#06080C",
+  themeColor: "#F7F9FD",
 };
 
 export default function RootLayout({
@@ -73,12 +54,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sora.variable} ${inter.variable} ${jetbrainsMono.variable} ${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} h-full antialiased`}
+      className={`${cormorant.variable} ${manrope.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-white text-ink font-sans">
-        <Providers>
-          <SmoothScroll>{children}</SmoothScroll>
-        </Providers>
+      <body className="min-h-full flex flex-col bg-[#F7F9FD] text-[#050F24] font-sans">
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
