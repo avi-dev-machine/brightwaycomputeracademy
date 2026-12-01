@@ -25,6 +25,7 @@ import {
 import { api } from "@/lib/api/client";
 import { useToast } from "@/components/ui/toast";
 import { CardSkeleton } from "@/components/ui/skeleton";
+import { getDefaultActiveBillingPeriod } from "@/lib/utils";
 
 interface MonthCell {
   id: string | null;
@@ -169,8 +170,9 @@ const MONTHS_LIST = [
 ];
 
 export default function MonthlyFeeManagementPage() {
-  const [selectedYear, setSelectedYear] = useState<number>(2026);
-  const [selectedMonthNum, setSelectedMonthNum] = useState<string>("06");
+  const defaultPeriod = getDefaultActiveBillingPeriod();
+  const [selectedYear, setSelectedYear] = useState<number>(defaultPeriod.year);
+  const [selectedMonthNum, setSelectedMonthNum] = useState<string>(defaultPeriod.monthNum);
   const activeMonth = `${selectedYear}-${selectedMonthNum}`;
 
   const [viewTab, setViewTab] = useState<
@@ -186,7 +188,7 @@ export default function MonthlyFeeManagementPage() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [search, setSearch] = useState<string>("");
   const [page, setPage] = useState<number>(1);
-  const [reportDate, setReportDate] = useState<string>("2026-06-10");
+  const [reportDate, setReportDate] = useState<string>(defaultPeriod.todayIso);
 
   // Payment Record / Generalized Bill Modal state
   const [editingCell, setEditingCell] = useState<{
@@ -538,7 +540,7 @@ export default function MonthlyFeeManagementPage() {
               }}
               className="bg-transparent text-xs font-extrabold text-white focus:outline-hidden cursor-pointer"
             >
-              {[2023, 2024, 2025, 2026, 2027].map((yr) => (
+              {defaultPeriod.availableYears.map((yr) => (
                 <option key={yr} value={yr} className="text-slate-900">
                   {yr}
                 </option>
@@ -1349,7 +1351,7 @@ export default function MonthlyFeeManagementPage() {
                               <p className="font-bold text-slate-900">
                                 {cell.generated_by_name ||
                                   cell.received_by ||
-                                  "Avijnan Purkait"}
+                                  "Abhijit Paul"}
                               </p>
                               <p className="font-mono text-[10px] font-bold text-[#1E3A8A]">
                                 ID:{" "}

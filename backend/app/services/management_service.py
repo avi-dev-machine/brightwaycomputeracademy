@@ -46,7 +46,7 @@ DEFAULT_SYSTEM_SETTINGS: dict[str, Any] = {
 
 
 def _prev_month_key(ym: str) -> str:
-    parts = (ym or "2026-06").split("-")
+    parts = (ym or get_active_month()).split("-")
     if len(parts) != 2:
         return ym
     y, m = int(parts[0]), int(parts[1])
@@ -199,7 +199,7 @@ class ManagementService:
         full_name = (
             r.get("full_name")
             or r.get("display_name")
-            or ("Avijnan Purkait" if is_super else r.get("username") or "Fee Admin")
+            or ("Abhijit Paul" if is_super else r.get("username") or "Fee Admin")
         )
         return {
             "id": str(r["id"]),
@@ -322,16 +322,60 @@ class ManagementService:
         if not new_password or len(new_password.strip()) < 6:
             raise ValidationError("New password must be at least 6 characters.")
         target = self._find_target_admin(admin_identifier)
-        self._db["admins"].update_one(
-            {"id": str(target["id"])},
-            {"$set": {"password_hash": hash_password(new_password.strip())}},
+        new_hash = hash_password(new_password.strip())
+        now_iso = datetime.now(tz=UTC).isoformat()
+
+        or_clauses: list[dict[str, Any]] = [{"id": str(target["id"])}]
+        if target.get("admin_id"):
+            rx_aid = {
+                "$regex": f"^{re.escape(str(target['admin_id']))}$",
+                "$options": "i",
+            }
+            or_clauses.extend([{"admin_id": rx_aid}, {"username": rx_aid}])
+        if target.get("email"):
+            rx_em = {
+                "$regex": f"^{re.escape(str(target['email']))}$",
+                "$options": "i",
+            }
+            or_clauses.append({"email": rx_em})
+
+        self._db["admins"].update_many(
+            {"$or": or_clauses},
+            {
+                "$set": {
+                    "password_hash": new_hash,
+                    "must_change_password": False,
+                    "updated_at": now_iso,
+                }
+            },
         )
+        try:
+            import json
+            from app.config import BACKEND_DIR
+
+            seed_path = BACKEND_DIR / "app" / "db" / "seed_data.json"
+            if seed_path.exists():
+                raw = json.loads(seed_path.read_text(encoding="utf-8"))
+                live_admins = list(self._db["admins"].find({}, {"_id": 0}))
+                for a in live_admins:
+                    if isinstance(a.get("created_at"), datetime):
+                        a["created_at"] = a["created_at"].isoformat()
+                    if isinstance(a.get("updated_at"), datetime):
+                        a["updated_at"] = a["updated_at"].isoformat()
+                raw["admins"] = live_admins
+                seed_path.write_text(json.dumps(raw), encoding="utf-8")
+        except Exception:
+            pass
+
         self.log_activity(
             actor,
             "RESET_FEE_ADMIN_PASSWORD",
             target.get("admin_id") or target.get("username", admin_identifier),
         )
-        return {"reset": True, "admin_id": target.get("admin_id") or target.get("username")}
+        return {
+            "reset": True,
+            "admin_id": target.get("admin_id") or target.get("username"),
+        }
 
     def update_admin(
         self, actor: CurrentUser, admin_identifier: str, payload: dict[str, Any]
@@ -477,7 +521,7 @@ class ManagementService:
         teacher_name: str,
         teacher_contact: str,
     ) -> dict[str, Any]:
-        admin_name = actor.full_name or "Avijnan Purkait"
+        admin_name = actor.full_name or "Abhijit Paul"
         admin_code = actor.admin_id or actor.identifier or "SUPERADMIN"
         message = (
             f"BRIGHTWAY COMPUTER EDUCATION — Monthly Absence Confirmation:\n\n"
@@ -624,7 +668,7 @@ class ManagementService:
                 f"Cannot mark {student_name} as {status_val} for {month_label} because this month is already marked PAID."
             )
 
-        admin_name = actor.full_name or "Avijnan Purkait"
+        admin_name = actor.full_name or "Abhijit Paul"
         admin_code = actor.admin_id or actor.identifier or "SUPERADMIN"
         admin_role = actor.role_display
         now_iso = datetime.now(tz=UTC).isoformat()
@@ -1853,6 +1897,7 @@ class ManagementService:
         ).strip()
         guardian_contact = str(payload.get("guardian_contact") or "").strip()
         address = str(payload.get("address") or "").strip()
+        district = str(payload.get("district") or "").strip()
         pin_code = str(payload.get("pin_code") or "").strip()
         gender = str(payload.get("gender") or payload.get("sex") or "").strip()
         medium = str(payload.get("medium") or "E").strip()
@@ -1896,7 +1941,16 @@ class ManagementService:
             "contact_number": re.sub(r"[^0-9]", "", contact_number)[-10:],
             "whatsapp_number": re.sub(r"[^0-9]", "", whatsapp_number)[-10:] if whatsapp_number else "",
             "guardian_contact": guardian_contact,
-            "address": f"{address} {('PIN: ' + pin_code) if pin_code else ''}".strip(),
+            "address": ", ".join(
+                part
+                for part in [
+                    address,
+                    f"Dist: {district}" if district else "",
+                    f"PIN: {pin_code}" if pin_code else "",
+                ]
+                if part
+            ).strip(),
+            "district": district,
             "pin_code": pin_code,
             "course": form_type,
             "course_name": course_name,

@@ -183,7 +183,7 @@ class StudentService:
                         "status": "PAID",
                         "payment_mode": payment_mode,
                         "received_by": received_by,
-                        "generated_by_name": "Avijnan Purkait",
+                        "generated_by_name": "Abhijit Paul",
                         "generated_by_admin_id": "SUPERADMIN",
                         "generated_by_role": "SUPER ADMIN",
                         "payment_date": now_iso,
@@ -212,7 +212,7 @@ class StudentService:
                     role=Role.SUPER_ADMIN,
                     identifier="SUPERADMIN",
                     admin_id="SUPERADMIN",
-                    full_name="Avijnan Purkait",
+                    full_name="Abhijit Paul",
                     email="rgycsm.kolkata@gmail.com",
                 )
                 ps._dispatch_whatsapp_receipt_for_payment(
@@ -273,12 +273,15 @@ class StudentService:
         asc_centre_code: str = row.get("asc_centre_code") or "WB-631"
         class_timing: str = row.get("class_timing") or ""
         reference_from: str = row.get("reference_from") or ""
-        admission_date: str = str(row.get("admission_date") or "2026-01-01")[:10]
+        admission_date: str = str(row.get("admission_date") or "2026-12-01")[:10]
         raw_admission_month = (
             admission_date[:7]
             if len(admission_date) >= 7 and "-" in admission_date[:7]
-            else "2026-01"
+            else "2026-12"
         )
+        # System fee tracking starts from December 2026 ('2026-12')
+        if raw_admission_month < "2026-12":
+            raw_admission_month = "2026-12"
         is_active: bool = (
             bool(row["active"])
             if "active" in row and row["active"] is not None
@@ -368,7 +371,7 @@ class StudentService:
                     or "Online Razorpay",
                     "generated_by_name": p.get("generated_by_name")
                     or p.get("received_by")
-                    or "Avijnan Purkait",
+                    or "Abhijit Paul",
                     "generated_by_admin_id": p.get("generated_by_admin_id")
                     or "SUPERADMIN",
                     "generated_by_role": p.get("generated_by_role") or "SUPER ADMIN",
@@ -415,7 +418,7 @@ class StudentService:
                     or "Not attending classes for the entire month",
                     "remarks": ab.get("remarks") or "",
                     "recorded_by_admin_name": ab.get("recorded_by_admin_name")
-                    or "Avijnan Purkait",
+                    or "Abhijit Paul",
                     "recorded_by_admin_id": ab.get("recorded_by_admin_id")
                     or "SUPERADMIN",
                     "recorded_by_role": ab.get("recorded_by_role") or "SUPER ADMIN",
@@ -447,7 +450,7 @@ class StudentService:
                         "recipient_number": rm.get("recipient_number")
                         or rm.get("contact_number")
                         or contact,
-                        "sent_by_name": rm.get("sent_by_name") or "Avijnan Purkait",
+                        "sent_by_name": rm.get("sent_by_name") or "Abhijit Paul",
                         "sent_by_admin_id": rm.get("sent_by_admin_id")
                         or "SUPERADMIN",
                         "sent_by_role": rm.get("sent_by_role") or "SUPER ADMIN",

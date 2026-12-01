@@ -11,6 +11,7 @@ import {
 import { api } from "@/lib/api/client";
 import { RazorpayCheckoutButton } from "@/components/payments/razorpay-checkout";
 import { CardSkeleton } from "@/components/ui/skeleton";
+import { getDefaultActiveBillingPeriod } from "@/lib/utils";
 
 interface MonthlyLedgerItem {
   month_year: string;
@@ -76,11 +77,12 @@ export default function StudentFeesPage() {
     );
   }
 
+  const defaultPeriod = getDefaultActiveBillingPeriod();
   const activeStatus =
     student.fee_status || student.current_month_status || "UNPAID";
   const isCurrentPaid = activeStatus === "PAID";
-  const activeMonth = student.month || student.current_month || "2027-12";
-  const activeMonthLabel = student.month_label || "December 2027";
+  const activeMonth = student.month || student.current_month || defaultPeriod.monthYear;
+  const activeMonthLabel = student.month_label || defaultPeriod.monthLabel;
   const courseName = student.course || student.batch || "GENERAL";
 
   return (

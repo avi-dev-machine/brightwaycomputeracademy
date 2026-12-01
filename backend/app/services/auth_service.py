@@ -63,7 +63,7 @@ class AuthService:
         disp_name = (
             admin_row.get("full_name")
             or admin_row.get("display_name")
-            or ("Avijnan Purkait" if role == Role.SUPER_ADMIN else admin_row.get("username") or "Fee Admin")
+            or ("Abhijit Paul" if role == Role.SUPER_ADMIN else admin_row.get("username") or "Fee Admin")
         )
         role_label = "SUPER ADMIN" if role == Role.SUPER_ADMIN else "FEE ADMIN"
 
@@ -172,8 +172,8 @@ class AuthService:
                 "username": "BWADMIN",
                 "admin_id": "SUPERADMIN",
                 "email": verified_email,
-                "full_name": verified_name or "Avijnan Purkait",
-                "display_name": verified_name or "Avijnan Purkait",
+                "full_name": verified_name or "Abhijit Paul",
+                "display_name": verified_name or "Abhijit Paul",
                 "password_hash": hash_password("Brightway@Admin2026!"),
                 "role": Role.SUPER_ADMIN.value,
                 "active": True,
@@ -218,24 +218,37 @@ class AuthService:
         rx_exact = {"$regex": f"^{re.escape(alias_id)}$", "$options": "i"}
 
         # 1. Check `admins` collection by email, admin_id, or username
-        admin_row = self._db["admins"].find_one(
-            {
-                "$or": [
-                    {"email": rx_exact},
-                    {"admin_id": rx_exact},
-                    {"username": rx_exact},
-                ]
-            }
+        candidate_admins = list(
+            self._db["admins"].find(
+                {
+                    "$or": [
+                        {"email": rx_exact},
+                        {"admin_id": rx_exact},
+                        {"username": rx_exact},
+                    ]
+                }
+            )
         )
 
         # Also allow Super Admin login using the configured SUPER_ADMIN_EMAIL
         if (
-            admin_row is None
+            not candidate_admins
             and clean_id.lower() in self._settings.allowed_super_admin_emails
         ):
-            admin_row = self._db["admins"].find_one(
-                {"role": Role.SUPER_ADMIN.value}
+            candidate_admins = list(
+                self._db["admins"].find({"role": Role.SUPER_ADMIN.value})
             )
+
+        admin_row = None
+        if candidate_admins:
+            for cand in candidate_admins:
+                if cand.get("password_hash") and verify_password(
+                    password, cand["password_hash"]
+                ):
+                    admin_row = cand
+                    break
+            if admin_row is None:
+                admin_row = candidate_admins[0]
 
         if admin_row is not None:
             if admin_row.get("active") is False:
@@ -534,6 +547,28 @@ class AuthService:
             photo_url=row.get("photo_url"),
         )
 
+    def _sync_admins_to_bundled_seed(self) -> None:
+        """Persist updated `admins` rows into seed_data.json when writable so password updates survive re-seeds."""
+        try:
+            import json
+            from app.config import BACKEND_DIR
+
+            seed_path = BACKEND_DIR / "app" / "db" / "seed_data.json"
+            if not seed_path.exists():
+                return
+            raw = json.loads(seed_path.read_text(encoding="utf-8"))
+            live_admins = list(self._db["admins"].find({}, {"_id": 0}))
+            if live_admins:
+                for a in live_admins:
+                    if isinstance(a.get("created_at"), datetime):
+                        a["created_at"] = a["created_at"].isoformat()
+                    if isinstance(a.get("updated_at"), datetime):
+                        a["updated_at"] = a["updated_at"].isoformat()
+                raw["admins"] = live_admins
+                seed_path.write_text(json.dumps(raw), encoding="utf-8")
+        except Exception:
+            pass
+
     def change_admin_password(
         self, user: CurrentUser, current_password: str, new_password: str
     ) -> dict[str, bool]:
@@ -541,14 +576,45 @@ class AuthService:
             raise ValidationError("Only administrators can change their password.")
         if len(new_password.strip()) < 6:
             raise ValidationError("New password must be at least 6 characters.")
-        admin_row = self._db["admins"].find_one({"id": str(user.id)})
-        if not admin_row or not verify_password(
-            current_password, admin_row["password_hash"]
-        ):
+
+        or_clauses: list[dict[str, Any]] = [{"id": str(user.id)}]
+        if user.admin_id:
+            rx_aid = {"$regex": f"^{re.escape(user.admin_id)}$", "$options": "i"}
+            or_clauses.extend([{"admin_id": rx_aid}, {"username": rx_aid}])
+        if user.email:
+            rx_em = {"$regex": f"^{re.escape(user.email)}$", "$options": "i"}
+            or_clauses.append({"email": rx_em})
+        if user.role == Role.SUPER_ADMIN:
+            or_clauses.append({"role": Role.SUPER_ADMIN.value})
+
+        matching_admins = list(self._db["admins"].find({"$or": or_clauses}))
+        if not matching_admins:
+            raise AuthenticationError("Administrator account not found.")
+
+        verified_doc = None
+        for doc in matching_admins:
+            if doc.get("password_hash") and verify_password(
+                current_password, doc["password_hash"]
+            ):
+                verified_doc = doc
+                break
+
+        if verified_doc is None:
             raise AuthenticationError("Current administrator password is incorrect.")
+
         new_hash = hash_password(new_password.strip())
-        self._db["admins"].update_one(
-            {"id": str(user.id)},
-            {"$set": {"password_hash": new_hash, "must_change_password": False}},
+        now_iso = datetime.now(tz=UTC).isoformat()
+
+        # Update all matching records for this admin so no stale duplicate hash remains
+        self._db["admins"].update_many(
+            {"$or": or_clauses},
+            {
+                "$set": {
+                    "password_hash": new_hash,
+                    "must_change_password": False,
+                    "updated_at": now_iso,
+                }
+            },
         )
+        self._sync_admins_to_bundled_seed()
         return {"changed": True}

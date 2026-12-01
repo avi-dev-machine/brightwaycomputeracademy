@@ -1,16 +1,17 @@
 """Constants and dynamic active-month resolution shared across the application."""
 
+from datetime import datetime
 from enum import StrEnum
+from zoneinfo import ZoneInfo
 
 API_V1_PREFIX = "/api/v1"
 CURRENCY = "INR"
 MIN_ONLINE_PAYMENT_PAISE = 100
 MAX_PAGE_SIZE = 500
 
-# Baseline active billing month: June 2026 ("2026-06") matching the populated
-# 2026 monthly records from `brightway student record - cert.csv` and
-# `brightway student record - non cert.csv`.
-BASELINE_ACTIVE_MONTH = "2026-06"
+# Fee collection in the system starts from December 2026 ("2026-12") and
+# automatically progresses month-by-month as real calendar time advances.
+BASELINE_ACTIVE_MONTH = "2026-12"
 CURRENT_ACTIVE_MONTH = BASELINE_ACTIVE_MONTH
 
 MONTH_NAMES: dict[str, str] = {
@@ -31,17 +32,21 @@ MONTH_NAMES: dict[str, str] = {
 
 def get_active_month(override_month: str | None = None) -> str:
     """Return the active billing month (YYYY-MM).
-    Defaults to '2026-06' so the populated 2026 monthly data from the
-    CERT and NON-CERT CSV sheets is immediately visible.
+    Starts at '2026-12' (December 2026) and automatically advances with the
+    real-world calendar month in Asia/Kolkata (IST) from December 2026 onward.
     """
     if override_month and override_month.strip():
         return override_month.strip()
-    return BASELINE_ACTIVE_MONTH
+    try:
+        now_ist = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%Y-%m")
+    except Exception:
+        now_ist = datetime.utcnow().strftime("%Y-%m")
+    return now_ist if now_ist >= BASELINE_ACTIVE_MONTH else BASELINE_ACTIVE_MONTH
 
 
 def format_month_label(month_year: str) -> str:
-    """Format '2026-06' -> 'June 2026'."""
-    parts = (month_year or BASELINE_ACTIVE_MONTH).split("-")
+    """Format '2026-12' -> 'December 2026'."""
+    parts = (month_year or get_active_month()).split("-")
     if len(parts) == 2 and parts[1] in MONTH_NAMES:
         return f"{MONTH_NAMES[parts[1]]} {parts[0]}"
     return month_year

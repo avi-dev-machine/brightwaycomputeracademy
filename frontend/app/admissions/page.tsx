@@ -48,11 +48,18 @@ export default function OnlineAdmissionPage() {
   const [formType, setFormType] = useState<"CERT" | "NON-CERT">("CERT");
 
   // Shared & Form-Specific Fields
+  const COURSE_APPLIED_OPTIONS = [
+    "Certificate",
+    "Non-Certificate",
+    "School Course",
+    "College Course",
+  ] as const;
+
   const [ascCentreName, setAscCentreName] = useState(
     "BRIGHTWAY COMPUTER EDU"
   );
   const [ascCentreCode, setAscCentreCode] = useState("WB-631");
-  const [courseName, setCourseName] = useState("ADOAP");
+  const [courseName, setCourseName] = useState<string>("Certificate");
   const [courseCode, setCourseCode] = useState("RG-01");
   const [admissionDate, setAdmissionDate] = useState(
     new Date().toISOString().slice(0, 10)
@@ -62,7 +69,8 @@ export default function OnlineAdmissionPage() {
   const [motherName, setMotherName] = useState("");
   const [guardianOccupation, setGuardianOccupation] = useState("");
   const [address, setAddress] = useState("");
-  const [pinCode, setPinCode] = useState("700107");
+  const [district, setDistrict] = useState("");
+  const [pinCode, setPinCode] = useState("");
   const [gender, setGender] = useState("M");
   const [medium, setMedium] = useState("E");
   const [religion, setReligion] = useState("HINDU");
@@ -74,8 +82,6 @@ export default function OnlineAdmissionPage() {
   const [board1, setBoard1] = useState("");
   const [school1, setSchool1] = useState("");
   const [yearClass1, setYearClass1] = useState("");
-  const [referenceFrom, setReferenceFrom] = useState("Person/Student");
-  const [classTiming, setClassTiming] = useState("Morning / Evening");
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -146,14 +152,13 @@ export default function OnlineAdmissionPage() {
           whatsapp_number: (whatsappNumber || contactNumber).trim(),
           guardian_contact: guardianContact.trim(),
           address: address.trim().toUpperCase(),
+          district: district.trim().toUpperCase(),
           pin_code: pinCode.trim(),
           course: formType,
-          course_name: courseName.trim().toUpperCase(),
+          course_name: courseName.trim(),
           course_code: courseCode.trim().toUpperCase(),
           asc_centre_name: ascCentreName.trim().toUpperCase(),
           asc_centre_code: ascCentreCode.trim().toUpperCase(),
-          reference_from: referenceFrom,
-          class_timing: classTiming,
           admission_date: admissionDate,
           photo_data_url: photoDataUrl,
         }),
@@ -213,7 +218,7 @@ export default function OnlineAdmissionPage() {
                 type="button"
                 onClick={() => {
                   setFormType("CERT");
-                  setCourseName("ADOAP");
+                  setCourseName("Certificate");
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-extrabold transition-all cursor-pointer ${
                   formType === "CERT"
@@ -228,7 +233,7 @@ export default function OnlineAdmissionPage() {
                 type="button"
                 onClick={() => {
                   setFormType("NON-CERT");
-                  setCourseName("PYTHON / CLASS X");
+                  setCourseName("Non-Certificate");
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-extrabold transition-all cursor-pointer ${
                   formType === "NON-CERT"
@@ -412,23 +417,20 @@ export default function OnlineAdmissionPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="font-bold block mb-1">
-                        Course Name *
+                        Course Applied For *
                       </label>
-                      <input
-                        type="text"
+                      <select
                         required
                         value={courseName}
-                        onChange={(e) =>
-                          setCourseName(e.target.value.toUpperCase())
-                        }
-                        placeholder="e.g. ADOAP / DCAE / DDTP"
-                        className="w-full border border-slate-800 px-2.5 py-1.5 font-mono font-bold uppercase mb-1"
-                      />
-                      <CharBoxesDisplay
-                        value={courseName}
-                        count={10}
-                        color="#222"
-                      />
+                        onChange={(e) => setCourseName(e.target.value)}
+                        className="w-full border border-slate-800 bg-white px-2.5 py-1.5 font-bold text-slate-900"
+                      >
+                        {COURSE_APPLIED_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                     <div>
                       <label className="font-bold block mb-1">Course Code</label>
@@ -526,43 +528,55 @@ export default function OnlineAdmissionPage() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                    <div className="sm:col-span-3">
+                  <div className="space-y-3">
+                    <div>
                       <label className="font-bold block mb-1">
                         Complete Address for Correspondence (Do not repeat name) *
                       </label>
-                      <input
-                        type="text"
+                      <textarea
                         required
+                        rows={3}
                         value={address}
                         onChange={(e) =>
                           setAddress(e.target.value.toUpperCase())
                         }
-                        placeholder="STREET / LOCALITY / CITY"
-                        className="w-full border border-slate-800 px-2.5 py-1.5 font-mono font-bold uppercase mb-1"
-                      />
-                      <CharBoxesDisplay
-                        value={address}
-                        count={22}
-                        color="#222"
+                        placeholder="HOUSE / FLAT NO., STREET, LOCALITY, POST OFFICE, CITY"
+                        className="w-full border border-slate-800 px-3 py-2 font-mono font-bold uppercase resize-y leading-relaxed"
                       />
                     </div>
-                    <div>
-                      <label className="font-bold block mb-1 text-[#b51f24]">
-                        P I N Code
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={6}
-                        value={pinCode}
-                        onChange={(e) => setPinCode(e.target.value)}
-                        className="w-full border border-slate-800 px-2.5 py-1.5 font-mono font-bold mb-1"
-                      />
-                      <CharBoxesDisplay
-                        value={pinCode}
-                        count={6}
-                        color="#b51f24"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="font-bold block mb-1">
+                          District *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={district}
+                          onChange={(e) =>
+                            setDistrict(e.target.value.toUpperCase())
+                          }
+                          placeholder="E.G. KOLKATA / SOUTH 24 PARGANAS"
+                          className="w-full border border-slate-800 px-2.5 py-1.5 font-mono font-bold uppercase"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold block mb-1 text-[#b51f24]">
+                          PIN Code *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={pinCode}
+                          onChange={(e) =>
+                            setPinCode(e.target.value.replace(/[^0-9]/g, ""))
+                          }
+                          placeholder="E.G. 700107"
+                          className="w-full border border-slate-800 px-2.5 py-1.5 font-mono font-bold"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -821,26 +835,57 @@ export default function OnlineAdmissionPage() {
                     </div>
                   </div>
 
-                  {/* 3. Complete Address */}
-                  <div>
-                    <label className="font-bold text-[#16214c] block mb-1">
-                      3. &nbsp;Complete Address. *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={address}
-                      onChange={(e) =>
-                        setAddress(e.target.value.toUpperCase())
-                      }
-                      placeholder="COMPLETE RESIDENTIAL ADDRESS"
-                      className="w-full border border-[#2b3556] px-2.5 py-1.5 font-mono font-bold uppercase mb-1"
-                    />
-                    <CharBoxesDisplay
-                      value={address}
-                      count={28}
-                      color="#2b3556"
-                    />
+                  {/* 3. Complete Address, District & PIN Code */}
+                  <div className="space-y-3">
+                    <div>
+                      <label className="font-bold text-[#16214c] block mb-1">
+                        3. &nbsp;Complete Address. *
+                      </label>
+                      <textarea
+                        required
+                        rows={3}
+                        value={address}
+                        onChange={(e) =>
+                          setAddress(e.target.value.toUpperCase())
+                        }
+                        placeholder="HOUSE / FLAT NO., STREET, LOCALITY, POST OFFICE, CITY"
+                        className="w-full border border-[#2b3556] px-3 py-2 font-mono font-bold uppercase resize-y leading-relaxed"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="font-bold text-[#16214c] block mb-1">
+                          District *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={district}
+                          onChange={(e) =>
+                            setDistrict(e.target.value.toUpperCase())
+                          }
+                          placeholder="E.G. KOLKATA / SOUTH 24 PARGANAS"
+                          className="w-full border border-[#2b3556] px-2.5 py-1.5 font-mono font-bold uppercase"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-[#16214c] block mb-1">
+                          PIN Code *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={pinCode}
+                          onChange={(e) =>
+                            setPinCode(e.target.value.replace(/[^0-9]/g, ""))
+                          }
+                          placeholder="E.G. 700107"
+                          className="w-full border border-[#2b3556] px-2.5 py-1.5 font-mono font-bold"
+                        />
+                      </div>
+                    </div>
                   </div>
 
                   {/* 4. Student's & Guardian's Contact Number (+91) */}
@@ -978,6 +1023,38 @@ export default function OnlineAdmissionPage() {
                     </table>
                   </div>
 
+                  {/* 8. Course Applied For & Date of Admission */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="font-bold text-[#16214c] block mb-1">
+                        8. &nbsp;Course Applied For. *
+                      </label>
+                      <select
+                        required
+                        value={courseName}
+                        onChange={(e) => setCourseName(e.target.value)}
+                        className="w-full border border-[#2b3556] bg-white px-2.5 py-1.5 font-bold text-[#16214c]"
+                      >
+                        {COURSE_APPLIED_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="font-bold text-[#16214c] block mb-1">
+                        Date of Admission
+                      </label>
+                      <input
+                        type="date"
+                        value={admissionDate}
+                        onChange={(e) => setAdmissionDate(e.target.value)}
+                        className="w-full border border-[#2b3556] px-2.5 py-1.5 font-mono font-bold"
+                      />
+                    </div>
+                  </div>
+
                   {/* Declaration */}
                   <div className="text-center pt-2">
                     <div className="font-extrabold text-[#16214c] underline">
@@ -994,89 +1071,6 @@ export default function OnlineAdmissionPage() {
                     </div>
                     <div className="w-48 text-center border-t border-dashed border-[#16214c] pt-1 font-bold text-[#16214c]">
                       Signature of the student
-                    </div>
-                  </div>
-
-                  {/* For Office Use Only */}
-                  <div className="h-1 bg-[#16214c]" />
-                  <div className="text-center">
-                    <span className="font-extrabold text-[#16214c] underline">
-                      For Office Use Only
-                    </span>
-                  </div>
-
-                  <div>
-                    <div className="font-extrabold text-[#16214c] underline mb-2">
-                      REFERENCE FROM
-                    </div>
-                    <div className="flex flex-wrap gap-3">
-                      {(
-                        [
-                          "News Paper",
-                          "Poster/Banner",
-                          "Leaflet",
-                          "Person/Student",
-                        ] as const
-                      ).map((refOpt, i) => (
-                        <button
-                          key={refOpt}
-                          type="button"
-                          onClick={() => setReferenceFrom(refOpt)}
-                          className={`px-3 py-1 border border-[#2b3556] font-bold cursor-pointer ${
-                            referenceFrom === refOpt
-                              ? "bg-[#16214c] text-white"
-                              : "bg-white text-[#16214c]"
-                          }`}
-                        >
-                          {i + 1}. {refOpt}{" "}
-                          {referenceFrom === refOpt ? "✓" : ""}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row justify-between items-end gap-4 pt-2">
-                    <div className="space-y-2 w-full sm:w-96">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-[#16214c] whitespace-nowrap">
-                          Date of admission:
-                        </span>
-                        <input
-                          type="date"
-                          value={admissionDate}
-                          onChange={(e) => setAdmissionDate(e.target.value)}
-                          className="flex-1 border-b border-dotted border-[#16214c] px-2 py-0.5 font-bold"
-                        />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-[#16214c] whitespace-nowrap">
-                          Course applied for:
-                        </span>
-                        <input
-                          type="text"
-                          value={courseName}
-                          onChange={(e) =>
-                            setCourseName(e.target.value.toUpperCase())
-                          }
-                          placeholder="e.g. CLASS 8 / PYTHON / EXCEL"
-                          className="flex-1 border-b border-dotted border-[#16214c] px-2 py-0.5 font-bold uppercase"
-                        />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-[#16214c] whitespace-nowrap">
-                          Class timing:
-                        </span>
-                        <input
-                          type="text"
-                          value={classTiming}
-                          onChange={(e) => setClassTiming(e.target.value)}
-                          className="flex-1 border-b border-dotted border-[#16214c] px-2 py-0.5 font-bold"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="w-48 text-center border-t border-dashed border-[#16214c] pt-1 font-bold text-[#16214c]">
-                      Authorized Signatory
                     </div>
                   </div>
                 </div>

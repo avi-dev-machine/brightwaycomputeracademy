@@ -240,7 +240,7 @@ def _format_payment_row(
     gen_name = (
         row.get("generated_by_name")
         or row.get("received_by")
-        or "Avijnan Purkait"
+        or "Abhijit Paul"
     )
     gen_id = row.get("generated_by_admin_id") or "SUPERADMIN"
     gen_role = row.get("generated_by_role") or "SUPER ADMIN"
@@ -422,7 +422,7 @@ class PaymentService:
             or now_iso,
             "generated_by_name": row.get("generated_by_name")
             or row.get("received_by")
-            or "Avijnan Purkait",
+            or "Abhijit Paul",
             "generated_by_admin_id": row.get("generated_by_admin_id") or "SUPERADMIN",
             "generated_by_role": row.get("generated_by_role") or "SUPER ADMIN",
         }
@@ -1059,7 +1059,7 @@ class PaymentService:
                     "status": "PAID",
                     "payment_mode": "RAZORPAY",
                     "received_by": "Razorpay Online Verified",
-                    "generated_by_name": "Avijnan Purkait",
+                    "generated_by_name": "Abhijit Paul",
                     "generated_by_admin_id": "SUPERADMIN",
                     "generated_by_role": "SUPER ADMIN",
                     "razorpay_payment_id": razorpay_payment_id,
@@ -1215,7 +1215,7 @@ class PaymentService:
                 role=Role.SUPER_ADMIN,
                 identifier="SUPERADMIN",
                 admin_id="SUPERADMIN",
-                full_name="Avijnan Purkait",
+                full_name="Abhijit Paul",
                 email="rgycsm.kolkata@gmail.com",
             )
 
@@ -1269,7 +1269,7 @@ class PaymentService:
                         "status": "PAID",
                         "payment_mode": "RAZORPAY",
                         "received_by": "Razorpay Webhook Verified",
-                        "generated_by_name": "Avijnan Purkait",
+                        "generated_by_name": "Abhijit Paul",
                         "generated_by_admin_id": "SUPERADMIN",
                         "generated_by_role": "SUPER ADMIN",
                         "razorpay_payment_id": resolved_rp_id,
@@ -1377,7 +1377,7 @@ class PaymentService:
             )
 
         norm_mode = (payment_mode or "CASH").strip().upper()
-        admin_full_name = actor.full_name or "Avijnan Purkait"
+        admin_full_name = actor.full_name or "Abhijit Paul"
         admin_code_id = (
             actor.admin_id
             or actor.identifier
@@ -1881,7 +1881,7 @@ class PaymentService:
         p_status = data.get("status") or "PAID"
         ref_id = data.get("razorpay_payment_id") or inv_no
 
-        gen_name = data.get("generated_by_name") or "Avijnan Purkait"
+        gen_name = data.get("generated_by_name") or "Abhijit Paul"
         gen_id = data.get("generated_by_admin_id") or "SUPERADMIN"
         gen_role = data.get("generated_by_role") or "SUPER ADMIN"
 
@@ -2413,7 +2413,7 @@ class PaymentService:
         p_mode = data.get("payment_mode") or "CASH"
         p_status = data.get("status") or "PAID"
         ref_id = str(data.get("razorpay_payment_id") or inv_no)
-        gen_name = data.get("generated_by_name") or "Avijnan Purkait"
+        gen_name = data.get("generated_by_name") or "Abhijit Paul"
         gen_id = data.get("generated_by_admin_id") or "SUPERADMIN"
         gen_role = data.get("generated_by_role") or "SUPER ADMIN"
         words_str = f"Rupees {_number_to_words_inr(amt_paid)} Only"

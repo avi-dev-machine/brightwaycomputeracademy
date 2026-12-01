@@ -530,7 +530,7 @@ export default function SuperAdminSettingsPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Avijnan Purkait"
+                  placeholder="e.g. Abhijit Paul"
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
                 />
               </div>

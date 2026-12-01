@@ -28,6 +28,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/components/ui/toast";
 import { CardSkeleton } from "@/components/ui/skeleton";
 import { StudentDirectoryTable } from "@/components/students/student-directory-table";
+import { getDefaultActiveBillingPeriod } from "@/lib/utils";
 
 interface DashboardAnalytics {
   active_month: string;
@@ -106,11 +107,12 @@ export default function AdminDashboardPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const defaultPeriod = getDefaultActiveBillingPeriod();
 
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
 
-  const [selectedYear, setSelectedYear] = useState("2026");
-  const [selectedMonthNum, setSelectedMonthNum] = useState("06");
+  const [selectedYear, setSelectedYear] = useState(defaultPeriod.yearStr);
+  const [selectedMonthNum, setSelectedMonthNum] = useState(defaultPeriod.monthNum);
   const activeMonth = `${selectedYear}-${selectedMonthNum}`;
 
   // Super Admin Add Student Modal State
@@ -233,7 +235,7 @@ export default function AdminDashboardPage() {
               onChange={(e) => setSelectedYear(e.target.value)}
               className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900"
             >
-              {["2025", "2026", "2027"].map((yr) => (
+              {defaultPeriod.availableYearStrings.map((yr) => (
                 <option key={yr} value={yr}>
                   {yr}
                 </option>
@@ -395,7 +397,7 @@ export default function AdminDashboardPage() {
               onChange={(e) => setSelectedYear(e.target.value)}
               className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900"
             >
-              {["2025", "2026", "2027"].map((yr) => (
+              {defaultPeriod.availableYearStrings.map((yr) => (
                 <option key={yr} value={yr}>
                   {yr}
                 </option>

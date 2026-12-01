@@ -18,6 +18,7 @@ import {
 import { api } from "@/lib/api/client";
 import { useToast } from "@/components/ui/toast";
 import { CardSkeleton } from "@/components/ui/skeleton";
+import { getDefaultActiveBillingPeriod } from "@/lib/utils";
 
 interface TeacherNotificationInfo {
   id: string;
@@ -89,9 +90,10 @@ const MONTHS_LIST = [
 export default function MonthlyAbsenceTrackerPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const defaultPeriod = getDefaultActiveBillingPeriod();
 
   // Filter State (Section 4 Required Filters)
-  const [filterYear, setFilterYear] = useState<string>("2026");
+  const [filterYear, setFilterYear] = useState<string>(defaultPeriod.yearStr);
   const [filterMonthNum, setFilterMonthNum] = useState<string>("ALL");
   const [filterStudentName, setFilterStudentName] = useState<string>("");
   const [filterStudentId, setFilterStudentId] = useState<string>("");
@@ -101,8 +103,8 @@ export default function MonthlyAbsenceTrackerPage() {
 
   // Record Monthly Absence Form State
   const [studentIdentifier, setStudentIdentifier] = useState("");
-  const [absenceYear, setAbsenceYear] = useState("2026");
-  const [absenceMonthNum, setAbsenceMonthNum] = useState("11");
+  const [absenceYear, setAbsenceYear] = useState(defaultPeriod.yearStr);
+  const [absenceMonthNum, setAbsenceMonthNum] = useState(defaultPeriod.monthNum);
   const [absenceStatus, setAbsenceStatus] = useState<
     "ABSENT FOR MONTH" | "PENDING CONFIRMATION"
   >("ABSENT FOR MONTH");
@@ -359,7 +361,7 @@ export default function MonthlyAbsenceTrackerPage() {
                 onChange={(e) => setAbsenceYear(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-extrabold text-[#1E3A8A]"
               >
-                {["2023", "2024", "2025", "2026", "2027"].map((yr) => (
+                {defaultPeriod.availableYearStrings.map((yr) => (
                   <option key={yr} value={yr}>
                     {yr}
                   </option>
@@ -492,7 +494,7 @@ export default function MonthlyAbsenceTrackerPage() {
                 onChange={(e) => setFilterYear(e.target.value)}
                 className="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-bold text-[#1E3A8A]"
               >
-                {["2023", "2024", "2025", "2026", "2027"].map((yr) => (
+                {defaultPeriod.availableYearStrings.map((yr) => (
                   <option key={yr} value={yr}>
                     Year: {yr}
                   </option>

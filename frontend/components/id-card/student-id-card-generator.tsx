@@ -34,7 +34,7 @@ export function StudentIdCardGenerator({
   contactNumber,
   admissionDate = "2026-01-10",
   validitySession = "2027 – 2028",
-  instituteAddress = "Alambazar, Baranagar, Kolkata - 700035",
+  instituteAddress = "18, Rajdanga Gold Park, Kolkata - 700 107",
   photoUrl,
   allowPhotoUpload = false,
   onPhotoUploaded,

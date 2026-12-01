@@ -59,3 +59,78 @@ export function formatStatus(status: string | null | undefined): string {
     .replace(/_/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
+
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/**
+ * Returns the active billing period in Asia/Kolkata starting from December 2026 ("2026-12").
+ * Automatically advances month-by-month as real calendar time progresses into 2027 and beyond.
+ */
+export function getDefaultActiveBillingPeriod(): {
+  year: number;
+  yearStr: string;
+  monthNum: string;
+  monthYear: string;
+  monthLabel: string;
+  todayIso: string;
+  availableYears: number[];
+  availableYearStrings: string[];
+} {
+  let y = 2026;
+  let m = 12;
+  let d = 1;
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const yPart = Number(parts.find((p) => p.type === "year")?.value ?? "2026");
+    const mPart = Number(parts.find((p) => p.type === "month")?.value ?? "12");
+    const dPart = Number(parts.find((p) => p.type === "day")?.value ?? "1");
+    if (yPart > 2026 || (yPart === 2026 && mPart >= 12)) {
+      y = yPart;
+      m = mPart;
+      d = dPart;
+    }
+  } catch {
+    // Fallback to Dec 2026 baseline
+  }
+  const monthNum = String(m).padStart(2, "0");
+  const dayNum = String(d).padStart(2, "0");
+  const yearStr = String(y);
+  const monthYear = `${yearStr}-${monthNum}`;
+  const monthLabel = `${MONTH_NAMES[m - 1] ?? "December"} ${yearStr}`;
+  const todayIso = `${yearStr}-${monthNum}-${dayNum}`;
+
+  const endYear = Math.max(y + 1, 2028);
+  const availableYears: number[] = [];
+  for (let yr = 2026; yr <= endYear; yr += 1) {
+    availableYears.push(yr);
+  }
+
+  return {
+    year: y,
+    yearStr,
+    monthNum,
+    monthYear,
+    monthLabel,
+    todayIso,
+    availableYears,
+    availableYearStrings: availableYears.map(String),
+  };
+}

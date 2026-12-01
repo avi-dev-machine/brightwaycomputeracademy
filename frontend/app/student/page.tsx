@@ -21,6 +21,7 @@ import { api } from "@/lib/api/client";
 import { StudentIdCardGenerator } from "@/components/id-card/student-id-card-generator";
 import { RazorpayCheckoutButton } from "@/components/payments/razorpay-checkout";
 import { CardSkeleton } from "@/components/ui/skeleton";
+import { getDefaultActiveBillingPeriod } from "@/lib/utils";
 
 interface MonthlyLedgerItem {
   month_year: string;
@@ -136,11 +137,12 @@ export default function StudentDashboardPage() {
     );
   }
 
+  const defaultPeriod = getDefaultActiveBillingPeriod();
   const activeStatus =
     student.fee_status || student.current_month_status || "UNPAID";
   const isCurrentPaid = activeStatus === "PAID";
-  const activeMonth = student.month || student.current_month || "2027-12";
-  const activeMonthLabel = student.month_label || "December 2027";
+  const activeMonth = student.month || student.current_month || defaultPeriod.monthYear;
+  const activeMonthLabel = student.month_label || defaultPeriod.monthLabel;
   const courseName = student.course || student.batch || "GENERAL";
 
   return (
@@ -301,7 +303,7 @@ export default function StudentDashboardPage() {
               Address &amp; Enrollment Status
             </span>
             <p className="mt-1 text-xs font-bold text-slate-800 line-clamp-1">
-              {student.address || "Alambazar, Baranagar, Kolkata"}
+              {student.address || "18, Rajdanga Gold Park, Kolkata - 700 107"}
             </p>
             <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-extrabold">
               <CheckCircle2 className="h-3 w-3" />

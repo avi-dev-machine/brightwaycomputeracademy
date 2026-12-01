@@ -175,7 +175,7 @@ class IdCardService:
         pdf.cell(
             77.6,
             3.0,
-            _latin1("Campus: Brightway Computer Education Centre (Verified on Google Maps)"),
+            _latin1("18, Rajdanga Gold Park, Kolkata - 700 107  |  Centre Code: WB-631"),
             align="L",
         )
 
@@ -239,12 +239,12 @@ class IdCardService:
         pdf.set_fill_color(30, 58, 138)
         pdf.rect(0, 47.5, 85.6, 6.5, style="F")
         pdf.set_text_color(255, 255, 255)
-        pdf.set_font("Helvetica", "B", 5.0)
-        pdf.set_xy(4.5, 49.0)
-        pdf.cell(45.0, 3.5, _latin1(f"ID NO: {code}  |  RGYCSM CENTRE"), align="L")
+        pdf.set_font("Helvetica", "B", 4.6)
+        pdf.set_xy(4.0, 49.0)
+        pdf.cell(54.0, 3.5, _latin1("18, Rajdanga Gold Park, Kolkata - 700 107"), align="L")
         pdf.set_text_color(251, 191, 36)
-        pdf.set_xy(45.0, 49.0)
-        pdf.cell(36.5, 3.5, _latin1("AUTHORIZED SIGNATORY"), align="R")
+        pdf.set_xy(55.0, 49.0)
+        pdf.cell(26.5, 3.5, _latin1(f"ID: {code}"), align="R")
 
         return bytes(pdf.output()), f"Brightway-ID-{code}.pdf"
 
@@ -289,7 +289,7 @@ class IdCardService:
         )
         draw.text(
             (48, 114),
-            "Campus Address: Brightway Computer Education Centre (Google Maps Verified)",
+            "Institute Address: 18, Rajdanga Gold Park, Kolkata - 700 107",
             fill=(226, 232, 240),
         )
 
@@ -338,7 +338,7 @@ class IdCardService:
         draw.rectangle((0, 560, w, h), fill=(30, 58, 138))
         draw.text(
             (48, 590),
-            f"BRIGHTWAY COMPUTER EDUCATION  |  ID: {code}  |  AUTHORIZED SIGNATORY",
+            f"BRIGHTWAY COMPUTER EDUCATION  |  18, Rajdanga Gold Park, Kolkata - 700 107  |  ID: {code}",
             fill=(255, 255, 255),
         )
 

@@ -120,124 +120,220 @@ def get_active_database(settings: Settings | None = None) -> Any:
         return _active_db
 
 
+def _deduplicate_admins(db: Any) -> None:
+    """Ensure no duplicate admin documents exist for the same admin_id/email/username,
+    preserving the most recently updated document (and its password_hash).
+    """
+    all_admins = list(db["admins"].find({}))
+    if len(all_admins) <= 1:
+        return
+    # Sort so records with updated_at come first
+    all_admins.sort(
+        key=lambda a: (
+            1 if a.get("updated_at") else 0,
+            str(a.get("updated_at") or a.get("created_at") or ""),
+        ),
+        reverse=True,
+    )
+    seen_keys: set[str] = set()
+    ids_to_delete: list[str] = []
+    for doc in all_admins:
+        doc_id = str(doc.get("id") or "")
+        role_val = str(doc.get("role") or "ADMIN").upper()
+        adm_id = str(doc.get("admin_id") or doc.get("username") or "").strip().upper()
+        email = str(doc.get("email") or "").strip().lower()
+        key = "SUPER_ADMIN" if role_val == "SUPER_ADMIN" else (adm_id or email or doc_id)
+        if key in seen_keys:
+            if doc_id:
+                ids_to_delete.append(doc_id)
+        else:
+            seen_keys.add(key)
+    for del_id in ids_to_delete:
+        db["admins"].delete_one({"id": del_id})
+
+
 def init_pool(settings: Settings | None = None) -> Any:
     db = get_active_database(settings)
-    # Auto-seed if empty and ensure both SUPER_ADMIN (BWADMIN) and restricted ADMIN (FEESADMIN) exist
+    # Auto-seed only if `students` or `admins` is empty (fee_payments starts at 0 documents from Dec 2026!)
     try:
+        from datetime import UTC, datetime
+        from uuid import uuid4
+        from app.core.constants import get_active_month
+        from app.core.passwords import hash_password
+
         if (
             db["students"].count_documents({}) == 0
             or db["admins"].count_documents({}) == 0
-            or db["fee_payments"].count_documents({}) == 0
         ):
             from scripts.populate_database import seed_database
 
             seed_database(db)
-        else:
-            from datetime import UTC, datetime
-            from uuid import uuid4
-            from app.core.passwords import hash_password
 
-            sa_doc = db["admins"].find_one({"role": "SUPER_ADMIN"}) or db["admins"].find_one({"username": "BWADMIN"})
-            if not sa_doc:
-                db["admins"].insert_one(
-                    {
-                        "id": str(uuid4()),
-                        "username": "BWADMIN",
-                        "admin_id": "SUPERADMIN",
-                        "full_name": "Avijnan Purkait",
-                        "display_name": "Avijnan Purkait (Super Admin)",
-                        "email": "rgycsm.kolkata@gmail.com",
-                        "contact_number": "8013554924",
-                        "password_hash": hash_password("Brightway@Admin2026!"),
-                        "role": "SUPER_ADMIN",
-                        "active": True,
-                        "created_at": datetime.now(tz=UTC),
-                    }
-                )
-            else:
-                sa_updates: dict[str, Any] = {
+        _deduplicate_admins(db)
+
+        sa_doc = db["admins"].find_one({"role": "SUPER_ADMIN"}) or db["admins"].find_one(
+            {"username": "BWADMIN"}
+        )
+        if not sa_doc:
+            db["admins"].insert_one(
+                {
+                    "id": str(uuid4()),
+                    "username": "BWADMIN",
+                    "admin_id": "SUPERADMIN",
+                    "full_name": "Abhijit Paul",
+                    "display_name": "Abhijit Paul (Super Admin)",
                     "email": "rgycsm.kolkata@gmail.com",
-                    "admin_id": sa_doc.get("admin_id") or "SUPERADMIN",
+                    "contact_number": "8013554924",
+                    "password_hash": hash_password("Brightway@Admin2026!"),
                     "role": "SUPER_ADMIN",
                     "active": True,
+                    "created_at": datetime.now(tz=UTC),
                 }
-                if not sa_doc.get("password_hash"):
-                    sa_updates["password_hash"] = hash_password("Brightway@Admin2026!")
-                db["admins"].update_one({"id": str(sa_doc["id"])}, {"$set": sa_updates})
-
-            fa_doc = db["admins"].find_one(
-                {"$or": [{"username": "FEESADMIN"}, {"admin_id": "ADM001"}, {"email": "feeadmin@brightway.edu.in"}]}
             )
-            if not fa_doc:
-                db["admins"].insert_one(
-                    {
-                        "id": str(uuid4()),
-                        "username": "FEESADMIN",
-                        "admin_id": "ADM001",
-                        "full_name": "Brightway Fee Admin",
-                        "email": "feeadmin@brightway.edu.in",
-                        "contact_number": "8013554924",
-                        "password_hash": hash_password("Brightway@Fees2026!"),
-                        "role": "ADMIN",
-                        "display_name": "Brightway Fee Admin (ADM001)",
-                        "active": True,
-                        "created_at": datetime.now(tz=UTC),
-                    }
-                )
-            else:
-                fa_updates: dict[str, Any] = {
-                    "admin_id": fa_doc.get("admin_id") or "ADM001",
-                    "email": fa_doc.get("email") or "feeadmin@brightway.edu.in",
-                    "full_name": fa_doc.get("full_name") or "Brightway Fee Admin",
-                    "display_name": fa_doc.get("display_name") or "Brightway Fee Admin (ADM001)",
-                    "role": "ADMIN",
-                }
-                if not fa_doc.get("password_hash"):
-                    fa_updates["password_hash"] = hash_password("Brightway@Fees2026!")
-                db["admins"].update_one({"id": str(fa_doc["id"])}, {"$set": fa_updates})
+        else:
+            sa_updates: dict[str, Any] = {
+                "email": "rgycsm.kolkata@gmail.com",
+                "admin_id": sa_doc.get("admin_id") or "SUPERADMIN",
+                "full_name": "Abhijit Paul",
+                "display_name": "Abhijit Paul (Super Admin)",
+                "role": "SUPER_ADMIN",
+                "active": True,
+            }
+            if not sa_doc.get("password_hash"):
+                sa_updates["password_hash"] = hash_password("Brightway@Admin2026!")
+            db["admins"].update_one({"id": str(sa_doc["id"])}, {"$set": sa_updates})
 
-            # Ensure global invoice counter starts from A69001 (baseline sequence 69000)
-            inv_counter = db["invoice_counters"].find_one({"id": "global_invoice_seq"})
-            if not inv_counter:
-                db["invoice_counters"].insert_one(
-                    {
+        fa_doc = db["admins"].find_one(
+            {
+                "$or": [
+                    {"username": "FEESADMIN"},
+                    {"admin_id": "ADM001"},
+                    {"email": "feeadmin@brightway.edu.in"},
+                ]
+            }
+        )
+        if not fa_doc:
+            db["admins"].insert_one(
+                {
+                    "id": str(uuid4()),
+                    "username": "FEESADMIN",
+                    "admin_id": "ADM001",
+                    "full_name": "Brightway Fee Admin",
+                    "email": "feeadmin@brightway.edu.in",
+                    "contact_number": "8013554924",
+                    "password_hash": hash_password("Brightway@Fees2026!"),
+                    "role": "ADMIN",
+                    "display_name": "Brightway Fee Admin (ADM001)",
+                    "active": True,
+                    "created_at": datetime.now(tz=UTC),
+                }
+            )
+        else:
+            fa_updates: dict[str, Any] = {
+                "admin_id": fa_doc.get("admin_id") or "ADM001",
+                "email": fa_doc.get("email") or "feeadmin@brightway.edu.in",
+                "full_name": fa_doc.get("full_name") or "Brightway Fee Admin",
+                "display_name": fa_doc.get("display_name")
+                or "Brightway Fee Admin (ADM001)",
+                "role": "ADMIN",
+            }
+            if not fa_doc.get("password_hash"):
+                fa_updates["password_hash"] = hash_password("Brightway@Fees2026!")
+            db["admins"].update_one({"id": str(fa_doc["id"])}, {"$set": fa_updates})
+
+        # One-time clean-slate reset for December 2026 fee collection start:
+        # Removes all legacy/CSV dummy fee data, initializes all fee numbers to 0,
+        # and sets global invoice sequence to 69000 so the first system-generated bill is A69001.
+        reset_marker = db["system_settings"].find_one(
+            {"id": "clean_slate_dec_2026_v3"}
+        )
+        if not reset_marker or not reset_marker.get("applied"):
+            active_m = get_active_month()
+            db["fee_payments"].drop()
+            db["expenses"].drop()
+            db["other_incomes"].drop()
+            db["monthly_absences"].drop()
+            db["payment_date_audits"].drop()
+            db["whatsapp_logs"].drop()
+            db["notification_logs"].drop()
+            db["payment_corrections"].drop()
+
+            db["students"].update_many(
+                {},
+                {
+                    "$set": {
+                        "fee_status": "UNPAID",
+                        "month": active_m,
+                        "admission_date": "2026-12-01",
+                    }
+                },
+            )
+            db["invoice_counters"].update_one(
+                {"id": "global_invoice_seq"},
+                {
+                    "$set": {
                         "id": "global_invoice_seq",
                         "series": "A",
                         "sequence": 69000,
                         "updated_at": datetime.now(tz=UTC).isoformat(),
                     }
-                )
-            elif (
-                str(inv_counter.get("series") or "A").upper() == "A"
-                and int(inv_counter.get("sequence") or 0) < 69000
-            ):
-                db["invoice_counters"].update_one(
-                    {"id": "global_invoice_seq"},
-                    {
-                        "$set": {
-                            "series": "A",
-                            "sequence": 69000,
-                            "updated_at": datetime.now(tz=UTC).isoformat(),
-                        }
-                    },
-                )
-
-            # Ensure course_name starts blank for existing students where it was defaulted to CERT/NON-CERT
-            db["students"].update_many(
-                {"course_name": {"$in": ["CERT", "NON-CERT", "GENERAL"]}},
-                {"$set": {"course_name": ""}},
+                },
+                upsert=True,
+            )
+            db["system_settings"].update_one(
+                {"id": "global_settings"},
+                {
+                    "$set": {
+                        "cashflow_dec_2026_opening_balance": 0.0,
+                        "cashflow_opening_balance_notes": "Initialised at 0 for December 2026 start",
+                        "updated_at": datetime.now(tz=UTC).isoformat(),
+                    }
+                },
+                upsert=True,
+            )
+            db["system_settings"].update_one(
+                {"id": "clean_slate_dec_2026_v3"},
+                {
+                    "$set": {
+                        "id": "clean_slate_dec_2026_v3",
+                        "applied": True,
+                        "applied_at": datetime.now(tz=UTC).isoformat(),
+                    }
+                },
+                upsert=True,
             )
 
-            # Remove erroneous auto-duplicated 2027 CSV payment records so only real verified transactions exist
-            db["fee_payments"].delete_many(
+        # Ensure global invoice counter exists and is at least baseline sequence 69000 (first bill = A69001)
+        inv_counter = db["invoice_counters"].find_one({"id": "global_invoice_seq"})
+        if not inv_counter:
+            db["invoice_counters"].insert_one(
                 {
-                    "month_year": {"$regex": "^2027-"},
-                    "$or": [
-                        {"razorpay_payment_id": {"$regex": "^CSV-2027"}},
-                        {"invoice_number": {"$in": [None, ""]}},
-                    ],
+                    "id": "global_invoice_seq",
+                    "series": "A",
+                    "sequence": 69000,
+                    "updated_at": datetime.now(tz=UTC).isoformat(),
                 }
             )
+        elif (
+            str(inv_counter.get("series") or "A").upper() == "A"
+            and int(inv_counter.get("sequence") or 0) < 69000
+        ):
+            db["invoice_counters"].update_one(
+                {"id": "global_invoice_seq"},
+                {
+                    "$set": {
+                        "series": "A",
+                        "sequence": 69000,
+                        "updated_at": datetime.now(tz=UTC).isoformat(),
+                    }
+                },
+            )
+
+        # Ensure course_name starts blank for existing students where it was defaulted to CERT/NON-CERT
+        db["students"].update_many(
+            {"course_name": {"$in": ["CERT", "NON-CERT", "GENERAL"]}},
+            {"$set": {"course_name": ""}},
+        )
     except Exception as exc:
         logger.warning("Auto-seed check warning: %s", exc)
     return db

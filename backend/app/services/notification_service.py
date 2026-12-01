@@ -247,7 +247,7 @@ class NotificationService:
 
         now_iso = datetime.now(tz=UTC).isoformat()
         sender_name = (
-            (actor.full_name or actor.identifier) if actor else "Avijnan Purkait"
+            (actor.full_name or actor.identifier) if actor else "Abhijit Paul"
         )
         sender_admin_id = (
             (actor.admin_id or actor.identifier) if actor else "SUPERADMIN"

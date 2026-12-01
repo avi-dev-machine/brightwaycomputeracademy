@@ -61,16 +61,16 @@ def seed_database(db: Any) -> None:
             "$set": {
                 "username": "BWADMIN",
                 "admin_id": "SUPERADMIN",
-                "full_name": "Avijnan Purkait",
-                "display_name": "Avijnan Purkait (Super Admin)",
+                "full_name": "Abhijit Paul",
+                "display_name": "Abhijit Paul (Super Admin)",
                 "email": "rgycsm.kolkata@gmail.com",
                 "contact_number": "8013554924",
-                "password_hash": admin_hash,
                 "role": "SUPER_ADMIN",
                 "active": True,
             },
             "$setOnInsert": {
                 "id": str(uuid4()),
+                "password_hash": admin_hash,
                 "created_at": datetime.now(tz=UTC),
             },
         },
@@ -87,12 +87,12 @@ def seed_database(db: Any) -> None:
                 "display_name": "Brightway Fee Admin (ADM001)",
                 "email": "feeadmin@brightway.edu.in",
                 "contact_number": "8013554924",
-                "password_hash": fees_admin_hash,
                 "role": "ADMIN",
                 "active": True,
             },
             "$setOnInsert": {
                 "id": str(uuid4()),
+                "password_hash": fees_admin_hash,
                 "created_at": datetime.now(tz=UTC),
             },
         },
@@ -115,8 +115,7 @@ def seed_database(db: Any) -> None:
                 )
                 print(
                     f"Ingested {csv_path.name}: total={summary['total_rows']}, "
-                    f"inserted={summary['inserted_rows']}, updated={summary['updated_rows']}, "
-                    f"fee_records={summary['fee_records_upserted']}"
+                    f"inserted={summary['inserted_rows']}, updated={summary['updated_rows']}"
                 )
 
     if not found_csv:
@@ -134,14 +133,32 @@ def seed_database(db: Any) -> None:
                 ]
                 db["students"].bulk_write(ops, ordered=False)
                 print(f"Seeded {len(students_list)} students from bundled seed_data.json.")
-            payments_list = raw.get("fee_payments", [])
-            if payments_list:
-                f_ops = [
-                    UpdateOne({"id": fp["id"]}, {"$set": fp}, upsert=True)
-                    for fp in payments_list
-                ]
-                db["fee_payments"].bulk_write(f_ops, ordered=False)
-                print(f"Seeded {len(payments_list)} monthly fee records from bundled seed_data.json.")
+
+    # Clean-slate initialization: fee collection starts from December 2026 ("2026-12") at 0 collected
+    active_month = get_active_month()
+    db["fee_payments"].drop()
+    db["students"].update_many(
+        {},
+        {
+            "$set": {
+                "fee_status": "UNPAID",
+                "month": active_month,
+                "admission_date": "2026-12-01",
+            }
+        },
+    )
+    db["invoice_counters"].update_one(
+        {"id": "global_invoice_seq"},
+        {
+            "$set": {
+                "id": "global_invoice_seq",
+                "series": "A",
+                "sequence": 69000,
+                "updated_at": datetime.now(tz=UTC).isoformat(),
+            }
+        },
+        upsert=True,
+    )
 
     active_month = get_active_month()
     students_count = db["students"].count_documents({})

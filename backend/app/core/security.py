@@ -146,7 +146,7 @@ def get_current_user(
         disp_name = (
             row.get("full_name")
             or row.get("display_name")
-            or ("Avijnan Purkait" if role_enum == Role.SUPER_ADMIN else row.get("username") or "Fee Admin")
+            or ("Abhijit Paul" if role_enum == Role.SUPER_ADMIN else row.get("username") or "Fee Admin")
         )
         return CurrentUser(
             id=UUID(str(row["id"])),

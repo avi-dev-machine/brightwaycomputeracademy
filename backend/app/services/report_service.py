@@ -34,7 +34,7 @@ class ReportService:
     ) -> dict[str, Any]:
         resolved_month = get_active_month(month_year)
         if year is not None and not month_year:
-            m_part = resolved_month.split("-")[1] if "-" in resolved_month else "06"
+            m_part = resolved_month.split("-")[1] if "-" in resolved_month else "12"
             resolved_month = f"{year}-{m_part}"
 
         selected_course = (
@@ -539,8 +539,11 @@ class ReportService:
                 fp = fps_by_student_key.get(s_uuid, {}).get(m_key) or (
                     fps_by_student_code.get(code, {}).get(m_key) if code else None
                 )
+                is_before_system_start = (m_key < "2026-12") and (fp is None)
                 status_str = (
-                    str(fp.get("status") or "UNPAID").upper() if fp else "UNPAID"
+                    str(fp.get("status") or "UNPAID").upper()
+                    if fp
+                    else ("BEFORE_ADMISSION" if is_before_system_start else "UNPAID")
                 )
                 is_paid = status_str in ("PAID", "PARTIALLY PAID")
                 is_absent = status_str == "ABSENT FOR MONTH"
@@ -549,7 +552,7 @@ class ReportService:
                 inv_date = fp.get("invoice_date") if fp else None
                 amt = (
                     0.0
-                    if is_absent
+                    if (is_absent or is_before_system_start)
                     else (
                         float(Decimal(str(fp.get("amount", monthly_fee_float))))
                         if fp
@@ -570,7 +573,7 @@ class ReportService:
                     total_paid += amt
                 elif is_absent:
                     absent_months_count += 1
-                else:
+                elif not is_before_system_start:
                     unpaid_months_count += 1
 
                 months_dict[m_key] = {

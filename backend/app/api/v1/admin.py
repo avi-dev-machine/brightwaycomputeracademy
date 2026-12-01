@@ -138,6 +138,7 @@ class OnlineAdmissionPayload(BaseModel):
     whatsapp_number: str | None = Field(default="", max_length=32)
     guardian_contact: str | None = Field(default="", max_length=32)
     address: str | None = Field(default="", max_length=500)
+    district: str | None = Field(default="", max_length=120)
     pin_code: str | None = Field(default="", max_length=16)
     course: str = Field(default="CERT", max_length=120)
     course_name: str | None = Field(default="", max_length=120)

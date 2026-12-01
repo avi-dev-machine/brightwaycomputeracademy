@@ -188,7 +188,7 @@ export default function AdminInvoicesPage() {
                     </td>
                     <td className="py-3.5 px-4">
                       <p className="font-bold text-slate-900">
-                        {inv.generated_by_name || "Avijnan Purkait"}
+                        {inv.generated_by_name || "Abhijit Paul"}
                       </p>
                       <p className="font-mono text-[10px] text-slate-500">
                         {inv.generated_by_admin_id || "SUPERADMIN"} •{" "}
