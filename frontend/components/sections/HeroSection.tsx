@@ -47,9 +47,9 @@ export function HeroSection() {
 
             <ScrollReveal delayMs={80}>
               <h1 className="font-cormorant font-semibold text-[#0A1F44] tracking-[-0.025em] leading-[1.04] text-[clamp(2.65rem,4.8vw,4.45rem)]">
-                Precision computing education,{" "}
+                Real computing skill,{" "}
                 <span className="italic font-medium text-[#1D4ED8]">
-                  honed at an individual terminal.
+                  built by hand at your own terminal.
                 </span>
               </h1>
             </ScrollReveal>
