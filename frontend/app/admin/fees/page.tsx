@@ -232,7 +232,39 @@ export default function MonthlyFeeManagementPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  // 1. 12-Month Matrix Query
+  // Rolling 7-month window centered on activeMonth: 3 months before + center + 3 months after
+  const centerMonthIdx = Math.max(1, Math.min(12, Number(selectedMonthNum) || 12));
+  const rollingMonths = [-3, -2, -1, 0, 1, 2, 3].map((offset) => {
+    const totalMonths = selectedYear * 12 + (centerMonthIdx - 1) + offset;
+    const yr = Math.floor(totalMonths / 12);
+    const mZero = ((totalMonths % 12) + 12) % 12;
+    const mInfo = MONTHS_LIST[mZero] || MONTHS_LIST[0];
+    const mKey = `${yr}-${mInfo.num}`;
+    return {
+      year: yr,
+      monthNum: mInfo.num,
+      monthKey: mKey,
+      short: mInfo.short,
+      name: mInfo.name,
+      shortYear: String(yr).slice(-2),
+      isCenter: offset === 0,
+    };
+  });
+
+  const secondaryYear =
+    rollingMonths.find((rm) => rm.year !== selectedYear)?.year ?? null;
+
+  const shiftCenterMonth = (delta: number) => {
+    const totalMonths = selectedYear * 12 + (centerMonthIdx - 1) + delta;
+    const nextYr = Math.floor(totalMonths / 12);
+    const nextMZero = ((totalMonths % 12) + 12) % 12;
+    const nextMNum = String(nextMZero + 1).padStart(2, "0");
+    setSelectedYear(nextYr);
+    setSelectedMonthNum(nextMNum);
+    setPage(1);
+  };
+
+  // 1. Primary Year Matrix Query
   const { data: matrix, isLoading: loadingMatrix } =
     useQuery<FeeLedgerMatrixResponse>({
       queryKey: [
@@ -256,6 +288,38 @@ export default function MonthlyFeeManagementPage() {
           page_size: 50,
         }),
     });
+
+  // 1b. Cross-Year Matrix Query (when 7-month rolling window spans into adjacent year, e.g. Sep 2026 – Mar 2027)
+  const { data: adjacentYearMatrix } = useQuery<FeeLedgerMatrixResponse>({
+    queryKey: [
+      "admin",
+      "fee-ledger-12m-adjacent",
+      secondaryYear,
+      activeMonth,
+      categoryFilter,
+      statusFilter,
+      search,
+      page,
+    ],
+    queryFn: () =>
+      api.get<FeeLedgerMatrixResponse>("/v1/reports/fee-ledger", {
+        year: secondaryYear!,
+        active_month: activeMonth,
+        batch: categoryFilter !== "ALL" ? categoryFilter : undefined,
+        status_filter: statusFilter !== "ALL" ? statusFilter : undefined,
+        search: search.trim() || undefined,
+        page,
+        page_size: 50,
+      }),
+    enabled: secondaryYear !== null,
+  });
+
+  const adjacentMonthsByStudentId = new Map<string, Record<string, MonthCell>>();
+  if (adjacentYearMatrix?.items) {
+    for (const row of adjacentYearMatrix.items) {
+      adjacentMonthsByStudentId.set(row.id, row.months || {});
+    }
+  }
 
   // Global Invoice Sequence Preview (A00001..A99999 -> B0001..)
   const { data: invCounter } = useQuery<{
@@ -1018,7 +1082,7 @@ export default function MonthlyFeeManagementPage() {
             [
               {
                 id: "MATRIX_12M",
-                label: `All 12 Months Matrix (${selectedYear})`,
+                label: `Fee Matrix (${rollingMonths[0].short} '${rollingMonths[0].shortYear} – ${rollingMonths[6].short} '${rollingMonths[6].shortYear})`,
               },
               {
                 id: "MONTH_DETAIL",
@@ -1120,9 +1184,61 @@ export default function MonthlyFeeManagementPage() {
         )}
       </div>
 
-      {/* TAB 1: All 12 Months Matrix */}
+      {/* TAB 1: Rolling 7-Month Fee Matrix (3 Before + Active Center + 3 After) */}
       {viewTab === "MATRIX_12M" && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs space-y-4">
+          {/* Month Window Navigation Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-slate-50/80 px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => shiftCenterMonth(-1)}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-blue-50 hover:border-[#1E3A8A]/40 px-3 py-1.5 text-xs font-extrabold text-slate-800 shadow-2xs transition-colors cursor-pointer"
+                title="Show previous month"
+              >
+                <ChevronLeft className="h-4 w-4 text-[#1E3A8A]" />
+                <span>Previous</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => shiftCenterMonth(1)}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-blue-50 hover:border-[#1E3A8A]/40 px-3 py-1.5 text-xs font-extrabold text-slate-800 shadow-2xs transition-colors cursor-pointer"
+                title="Show next month"
+              >
+                <span>Next</span>
+                <ChevronRight className="h-4 w-4 text-[#1E3A8A]" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-semibold text-slate-500">Showing:</span>
+              <span className="font-extrabold text-[#1E3A8A]">
+                {rollingMonths[0].short} {rollingMonths[0].year} &ndash;{" "}
+                {rollingMonths[6].short} {rollingMonths[6].year}
+              </span>
+              <span className="hidden sm:inline-flex items-center rounded-full bg-amber-100 border border-amber-300/70 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-950">
+                Center: {rollingMonths[3].name} {rollingMonths[3].year}
+              </span>
+            </div>
+
+            {(selectedYear !== defaultPeriod.year ||
+              selectedMonthNum !== defaultPeriod.monthNum) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedYear(defaultPeriod.year);
+                  setSelectedMonthNum(defaultPeriod.monthNum);
+                  setPage(1);
+                }}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#1E3A8A] hover:bg-[#2563EB] px-3 py-1.5 text-xs font-bold text-white transition-colors cursor-pointer"
+              >
+                <Calendar className="h-3.5 w-3.5 text-[#FBBF24]" />
+                <span>Current Month ({defaultPeriod.monthLabel})</span>
+              </button>
+            )}
+          </div>
+
           {loadingMatrix || !matrix ? (
             <CardSkeleton />
           ) : (
@@ -1131,102 +1247,140 @@ export default function MonthlyFeeManagementPage() {
                 <table className="w-full text-left text-xs border-collapse">
                   <thead className="bg-[#1E3A8A] text-white uppercase">
                     <tr>
-                      <th className="py-3 px-3 font-extrabold sticky left-0 bg-[#1E3A8A] z-10 min-w-[190px]">
+                      <th className="py-3 px-3 font-extrabold sticky left-0 bg-[#1E3A8A] z-10 min-w-[200px]">
                         Student Name &amp; ID
                       </th>
-                      <th className="py-3 px-2.5 font-extrabold min-w-[95px]">
+                      <th className="py-3 px-2.5 font-extrabold min-w-[100px]">
                         Category &amp; Fee
                       </th>
-                      {MONTHS_LIST.map((m) => {
-                        const mKey = `${selectedYear}-${m.num}`;
-                        return (
-                          <th
-                            key={mKey}
-                            className={`py-3 px-1.5 text-center font-extrabold min-w-[68px] ${
-                              mKey === activeMonth
-                                ? "bg-[#F59E0B] text-slate-950"
-                                : ""
+                      {rollingMonths.map((rm) => (
+                        <th
+                          key={rm.monthKey}
+                          className={`py-3 px-2 text-center font-extrabold min-w-[96px] ${
+                            rm.isCenter
+                              ? "bg-[#F59E0B] text-slate-950 shadow-inner"
+                              : ""
+                          }`}
+                        >
+                          <div className="leading-tight">{rm.short}</div>
+                          <div
+                            className={`text-[10px] font-bold mt-0.5 ${
+                              rm.isCenter ? "text-slate-900/80" : "text-blue-200/80"
                             }`}
                           >
-                            {m.short}
-                          </th>
-                        );
-                      })}
+                            {rm.year}
+                          </div>
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {matrix.items.map((st) => (
-                      <tr key={st.id} className="hover:bg-blue-50/30">
-                        <td className="py-2.5 px-3 sticky left-0 bg-white z-10 border-r border-slate-100">
-                          <p className="font-extrabold text-slate-900 truncate max-w-[180px]">
-                            {st.name}
-                          </p>
-                          <p className="font-mono text-[11px] font-bold text-[#1E3A8A]">
-                            {st.student_id || "Unassigned ID"}
-                          </p>
-                        </td>
-                        <td className="py-2.5 px-2.5">
-                          <span className="rounded bg-blue-50 text-[#1E3A8A] px-1.5 py-0.5 text-[10px] font-extrabold">
-                            {st.course}
-                          </span>
-                          <p className="font-extrabold text-slate-800 mt-0.5">
-                            ₹{st.monthly_fee}
-                          </p>
-                        </td>
-                        {MONTHS_LIST.map((m) => {
-                          const mKey = `${selectedYear}-${m.num}`;
-                          const cell = st.months[mKey] || {
-                            id: null,
-                            status: "UNPAID",
-                            amount: st.monthly_fee,
-                          };
-                          const isPaid = cell.status === "PAID";
-                          const isPartial = cell.status === "PARTIALLY PAID";
-                          const isAbsent = cell.status === "ABSENT FOR MONTH";
-                          const isPendingConf =
-                            cell.status === "PENDING CONFIRMATION";
+                    {matrix.items.map((st) => {
+                      const adjMonths = adjacentMonthsByStudentId.get(st.id) || {};
+                      return (
+                        <tr key={st.id} className="hover:bg-blue-50/30">
+                          <td className="py-2.5 px-3 sticky left-0 bg-white z-10 border-r border-slate-100">
+                            <p className="font-extrabold text-slate-900 truncate max-w-[190px]">
+                              {st.name}
+                            </p>
+                            <p className="font-mono text-[11px] font-bold text-[#1E3A8A]">
+                              {st.student_id || "Unassigned ID"}
+                            </p>
+                          </td>
+                          <td className="py-2.5 px-2.5">
+                            <span className="rounded bg-blue-50 text-[#1E3A8A] px-1.5 py-0.5 text-[10px] font-extrabold">
+                              {st.course}
+                            </span>
+                            <p className="font-extrabold text-slate-800 mt-0.5">
+                              ₹{st.monthly_fee}
+                            </p>
+                          </td>
+                          {rollingMonths.map((rm) => {
+                            const mKey = rm.monthKey;
+                            const rawCell =
+                              st.months[mKey] || adjMonths[mKey] || null;
+                            const isBeforeDec2026 = mKey < "2026-12";
+                            const cell: MonthCell = rawCell || {
+                              id: null,
+                              status: isBeforeDec2026
+                                ? "BEFORE_ADMISSION"
+                                : "UNPAID",
+                              amount: isBeforeDec2026 ? 0 : st.monthly_fee,
+                            };
 
-                          let badgeClass =
-                            "bg-red-50 text-red-700 hover:bg-red-100 border border-red-200/60";
-                          let labelText = "UNPAID";
-                          if (isPaid) {
-                            badgeClass =
-                              "bg-emerald-100 text-emerald-800 hover:bg-emerald-200";
-                            labelText = cell.invoice_number || "PAID";
-                          } else if (isPartial) {
-                            badgeClass =
-                              "bg-amber-100 text-amber-900 hover:bg-amber-200";
-                            labelText = "PARTIAL";
-                          } else if (isAbsent) {
-                            badgeClass =
-                              "bg-indigo-100 text-indigo-900 hover:bg-indigo-200";
-                            labelText = "ABSENT";
-                          } else if (isPendingConf) {
-                            badgeClass =
-                              "bg-blue-100 text-blue-900 hover:bg-blue-200";
-                            labelText = "PENDING";
-                          }
+                            const isPaid = cell.status === "PAID";
+                            const isPartial = cell.status === "PARTIALLY PAID";
+                            const isAbsent = cell.status === "ABSENT FOR MONTH";
+                            const isPendingConf =
+                              cell.status === "PENDING CONFIRMATION";
+                            const isPreLaunch =
+                              (isBeforeDec2026 ||
+                                cell.status === "BEFORE_ADMISSION") &&
+                              !isPaid &&
+                              !isPartial &&
+                              !isAbsent &&
+                              !isPendingConf;
 
-                          return (
-                            <td
-                              key={mKey}
-                              className={`py-2 px-1 text-center ${
-                                mKey === activeMonth ? "bg-amber-50/60" : ""
-                              }`}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => openPaymentModal(st, mKey, cell)}
-                                className={`w-full rounded-lg px-1.5 py-1 text-[10px] font-extrabold transition-all cursor-pointer ${badgeClass}`}
-                                title={`${st.name} (${mKey}): ${cell.status}`}
+                            if (isPreLaunch) {
+                              return (
+                                <td
+                                  key={mKey}
+                                  className={`py-2 px-1.5 text-center ${
+                                    rm.isCenter ? "bg-amber-50/60" : ""
+                                  }`}
+                                >
+                                  <span
+                                    className="inline-flex w-full items-center justify-center rounded-lg bg-slate-50 border border-slate-200/70 px-2 py-1 text-[11px] font-bold text-slate-400 select-none"
+                                    title={`${st.name} (${mKey}): Fee tracking starts December 2026`}
+                                  >
+                                    --
+                                  </span>
+                                </td>
+                              );
+                            }
+
+                            let badgeClass =
+                              "bg-red-50 text-red-700 hover:bg-red-100 border border-red-200/60";
+                            let labelText = "UNPAID";
+                            if (isPaid) {
+                              badgeClass =
+                                "bg-emerald-100 text-emerald-800 hover:bg-emerald-200";
+                              labelText = cell.invoice_number || "PAID";
+                            } else if (isPartial) {
+                              badgeClass =
+                                "bg-amber-100 text-amber-900 hover:bg-amber-200";
+                              labelText = "PARTIAL";
+                            } else if (isAbsent) {
+                              badgeClass =
+                                "bg-indigo-100 text-indigo-900 hover:bg-indigo-200";
+                              labelText = "ABSENT";
+                            } else if (isPendingConf) {
+                              badgeClass =
+                                "bg-blue-100 text-blue-900 hover:bg-blue-200";
+                              labelText = "PENDING";
+                            }
+
+                            return (
+                              <td
+                                key={mKey}
+                                className={`py-2 px-1.5 text-center ${
+                                  rm.isCenter ? "bg-amber-50/60" : ""
+                                }`}
                               >
-                                {labelText}
-                              </button>
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
+                                <button
+                                  type="button"
+                                  onClick={() => openPaymentModal(st, mKey, cell)}
+                                  className={`w-full rounded-lg px-2 py-1 text-[10.5px] font-extrabold transition-all cursor-pointer ${badgeClass}`}
+                                  title={`${st.name} (${mKey}): ${cell.status}`}
+                                >
+                                  {labelText}
+                                </button>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
