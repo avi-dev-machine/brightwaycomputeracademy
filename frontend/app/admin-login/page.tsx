@@ -318,14 +318,14 @@ function AdminLoginForm() {
 
 export default function AdminPortalLoginPage() {
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row bg-[#F7F9FD]">
-      {/* Left Brand Column (Deep Navy + Gold Light Path) */}
-      <div className="relative hidden lg:flex lg:w-1/2 flex-col justify-between bg-[#050F24] p-12 text-white overflow-hidden">
+    <div className="flex min-h-screen flex-col lg:flex-row bg-gradient-to-br from-[#F4F7FC] via-[#F7F9FD] to-[#EBF2FF]">
+      {/* Left Brand Column (Gradient Navy & Royal Blue Glass) */}
+      <div className="relative hidden lg:flex lg:w-[46%] flex-col justify-between bg-gradient-to-br from-[#050F24] via-[#0B2358] to-[#1D4ED8] p-12 text-white overflow-hidden">
         <div
-          className="absolute inset-0 opacity-20"
+          className="absolute inset-0 opacity-30 pointer-events-none"
           style={{
             background:
-              "radial-gradient(circle at 25% 25%, rgba(29, 78, 216, 0.4), transparent 55%), radial-gradient(circle at 75% 75%, rgba(201, 162, 39, 0.3), transparent 55%)",
+              "radial-gradient(circle at 22% 22%, rgba(96, 165, 250, 0.45), transparent 52%), radial-gradient(circle at 80% 78%, rgba(232, 207, 122, 0.3), transparent 52%)",
           }}
         />
 
@@ -335,39 +335,53 @@ export default function AdminPortalLoginPage() {
           </Link>
         </div>
 
-        <div className="relative z-10 max-w-lg space-y-5">
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#0A1F44] border border-[#C9A227]/45 text-[#E8CF7A] px-3.5 py-1 font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.2em]">
+        <div className="relative z-10 max-w-md space-y-6">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-[#E8CF7A]/40 backdrop-blur-md text-[#E8CF7A] px-3.5 py-1 font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.2em]">
             <ShieldCheck className="h-3.5 w-3.5" />
             Restricted Administrator Gateway
           </span>
-          <h2 className="font-cormorant text-4xl sm:text-5xl font-semibold tracking-tight leading-[1.1]">
-            Separate Role-Protected Portals for Fee Admin &amp; Super Admin.
+          <h2 className="font-cormorant text-4xl xl:text-5xl font-semibold tracking-tight leading-[1.08]">
+            Role-Protected Portals for Fee Admin &amp; Super Admin.
           </h2>
-          <p className="text-[#E6EEFB]/75 text-sm leading-relaxed">
-            Password authentication is strictly mandatory for every session. Fee
-            Admins are routed to the restricted Fee &amp; Billing Workspace (
-            <code className="font-mono-tech text-[#E8CF7A]">/fee-admin</code>),
-            while the Super Admin accesses full institutional governance and
-            lifetime cash flow (
-            <code className="font-mono-tech text-[#E8CF7A]">/admin</code>).
+          <p className="text-blue-100/80 text-sm leading-relaxed">
+            Password authentication is mandatory on every sign-in. Fee Admins
+            access billing and receipts at{" "}
+            <code className="font-mono-tech text-[#E8CF7A]">/fee-admin</code>,
+            while Super Admin manages full governance and cash flow at{" "}
+            <code className="font-mono-tech text-[#E8CF7A]">/admin</code>.
           </p>
+
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-3.5">
+              <p className="text-xs font-bold text-white">Fee Admin Desk</p>
+              <p className="text-[11px] text-blue-100/75 mt-0.5">
+                Invoices, receipts &amp; dues
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-3.5">
+              <p className="text-xs font-bold text-white">Super Admin</p>
+              <p className="text-[11px] text-blue-100/75 mt-0.5">
+                Cash flow, staff &amp; audit
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div className="relative z-10 text-xs text-[#E6EEFB]/60 flex items-center justify-between font-mono-tech">
-          <span>&copy; {new Date().getFullYear()} BRIGHTWAY COMPUTER ACADEMY</span>
+        <div className="relative z-10 text-[11px] text-blue-100/65 flex items-center justify-between font-mono-tech border-t border-white/10 pt-5">
+          <span>&copy; {new Date().getFullYear()} BRIGHTWAY</span>
           <span>ASC WB-631 · KOLKATA 700107</span>
         </div>
       </div>
 
       {/* Right Form Column */}
-      <div className="flex flex-1 flex-col justify-center items-center p-6 sm:p-12">
-        <div className="w-full max-w-md mb-6 flex items-center justify-between">
+      <div className="flex flex-1 flex-col justify-center items-center p-5 sm:p-10">
+        <div className="w-full max-w-md mb-5 flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs font-semibold text-[#0A1F44]/70 hover:text-[#1D4ED8] transition-colors"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[#0A1F44]/75 hover:text-[#1D4ED8] transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Back to Brightway Home</span>
+            <span>Back to Home</span>
           </Link>
           <Link
             href="/login"
@@ -377,7 +391,7 @@ export default function AdminPortalLoginPage() {
           </Link>
         </div>
 
-        <div className="w-full max-w-md rounded-[28px] soft-card-gold p-7 sm:p-9">
+        <div className="w-full max-w-md rounded-3xl bg-white/95 backdrop-blur-xl border border-[#C9A227]/30 shadow-[0_24px_60px_rgba(10,31,68,0.1)] p-7 sm:p-9">
           <Suspense
             fallback={
               <div className="text-sm text-[#0A1F44]/60">

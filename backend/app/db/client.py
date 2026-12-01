@@ -242,12 +242,30 @@ def init_pool(settings: Settings | None = None) -> Any:
             db["admins"].update_one({"id": str(fa_doc["id"])}, {"$set": fa_updates})
 
         # One-time clean-slate reset for December 2026 fee collection start:
-        # Removes all legacy/CSV dummy fee data, initializes all fee numbers to 0,
-        # and sets global invoice sequence to 69000 so the first system-generated bill is A69001.
+        # Takes a backup of pre-reset financial collections, removes all legacy/CSV dummy fee data,
+        # initializes all fee numbers to 0, and preserves students, admins, settings, and invoice counter.
         reset_marker = db["system_settings"].find_one(
             {"id": "clean_slate_dec_2026_v3"}
         )
         if not reset_marker or not reset_marker.get("applied"):
+            try:
+                import json
+                from pathlib import Path
+                backup_dir = Path(__file__).resolve().parents[2] / ".storage" / "backups"
+                backup_dir.mkdir(parents=True, exist_ok=True)
+                backup_path = backup_dir / "pre_dec_2026_reset_backup.json"
+                if not backup_path.exists():
+                    snapshot = {
+                        "backed_up_at": datetime.now(tz=UTC).isoformat(),
+                        "fee_payments_count": db["fee_payments"].count_documents({}),
+                        "fee_payments": list(db["fee_payments"].find({}, {"_id": 0, "receipt_pdf_base64": 0})),
+                        "expenses": list(db["expenses"].find({}, {"_id": 0})),
+                        "other_incomes": list(db["other_incomes"].find({}, {"_id": 0})),
+                    }
+                    backup_path.write_text(json.dumps(snapshot, default=str), encoding="utf-8")
+            except Exception as exc:
+                logger.warning("Pre-reset backup snapshot skipped: %s", exc)
+
             active_m = get_active_month()
             db["fee_payments"].drop()
             db["expenses"].drop()

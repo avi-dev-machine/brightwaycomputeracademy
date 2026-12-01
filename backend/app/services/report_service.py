@@ -246,14 +246,99 @@ class ReportService:
             for _, v in sorted(yearly_map.items(), key=lambda x: x[0], reverse=True)
         ]
 
-        # Calculate Today's Collections from actual database records
+        # Calculate Today's Collections & Payment Mode-wise Breakdown (Cash, UPI, Razorpay)
+        # strictly from verified/successful database transactions.
         today_str = datetime.now().strftime("%Y-%m-%d")
         today_collected = Decimal("0.00")
         today_transactions_count = 0
+
+        def _normalize_mode(raw_mode: Any) -> str:
+            m_up = str(raw_mode or "CASH").strip().upper()
+            if "RAZORPAY" in m_up or m_up == "ONLINE":
+                return "RAZORPAY"
+            if any(tok in m_up for tok in ("UPI", "GPAY", "PHONEPE", "PAYTM", "QR", "BANK", "NEFT", "IMPS")):
+                return "UPI"
+            return "CASH"
+
+        def _build_mode_summary(totals: dict[str, Decimal], counts: dict[str, int]) -> dict[str, Any]:
+            combined = (totals["CASH"] + totals["UPI"] + totals["RAZORPAY"]).quantize(Decimal("0.01"))
+            def _pct(val: Decimal) -> float:
+                if combined <= Decimal("0.00"):
+                    return 0.0
+                return float(((val / combined) * Decimal("100")).quantize(Decimal("0.1")))
+
+            return {
+                "cash": {
+                    "label": "Cash",
+                    "amount": float(totals["CASH"]),
+                    "count": counts["CASH"],
+                    "percentage": _pct(totals["CASH"]),
+                },
+                "upi": {
+                    "label": "UPI",
+                    "amount": float(totals["UPI"]),
+                    "count": counts["UPI"],
+                    "percentage": _pct(totals["UPI"]),
+                },
+                "razorpay": {
+                    "label": "Razorpay",
+                    "amount": float(totals["RAZORPAY"]),
+                    "count": counts["RAZORPAY"],
+                    "percentage": _pct(totals["RAZORPAY"]),
+                },
+                "combined_total": float(combined),
+                "total_count": counts["CASH"] + counts["UPI"] + counts["RAZORPAY"],
+            }
+
+        month_mode_totals: dict[str, Decimal] = {
+            "CASH": Decimal("0.00"),
+            "UPI": Decimal("0.00"),
+            "RAZORPAY": Decimal("0.00"),
+        }
+        month_mode_counts: dict[str, int] = {"CASH": 0, "UPI": 0, "RAZORPAY": 0}
+        all_mode_totals: dict[str, Decimal] = {
+            "CASH": Decimal("0.00"),
+            "UPI": Decimal("0.00"),
+            "RAZORPAY": Decimal("0.00"),
+        }
+        all_mode_counts: dict[str, int] = {"CASH": 0, "UPI": 0, "RAZORPAY": 0}
+        seen_fp_ids: set[str] = set()
+
         for fp_doc in self._db["fee_payments"].find(
             {"status": {"$in": ["PAID", "PARTIALLY PAID"]}},
-            {"amount": 1, "payment_date": 1, "_id": 0},
+            {
+                "id": 1,
+                "status": 1,
+                "amount": 1,
+                "payment_mode": 1,
+                "payment_date": 1,
+                "month_year": 1,
+                "razorpay_payment_id": 1,
+                "_id": 0,
+            },
         ):
+            fp_id = str(fp_doc.get("id") or "")
+            if fp_id and fp_id in seen_fp_ids:
+                continue
+            if fp_id:
+                seen_fp_ids.add(fp_id)
+
+            amt_dec = Decimal(str(fp_doc.get("amount", 0))).quantize(Decimal("0.01"))
+            if amt_dec <= Decimal("0.00"):
+                continue
+
+            mode_bucket = _normalize_mode(fp_doc.get("payment_mode"))
+            # Count Razorpay payments only after verified PAID status
+            if mode_bucket == "RAZORPAY" and str(fp_doc.get("status", "")).upper() != "PAID":
+                continue
+
+            all_mode_totals[mode_bucket] += amt_dec
+            all_mode_counts[mode_bucket] += 1
+
+            if str(fp_doc.get("month_year") or "") == resolved_month:
+                month_mode_totals[mode_bucket] += amt_dec
+                month_mode_counts[mode_bucket] += 1
+
             p_dt = fp_doc.get("payment_date")
             p_dt_str = (
                 p_dt.strftime("%Y-%m-%d")
@@ -261,10 +346,15 @@ class ReportService:
                 else str(p_dt or "")[:10]
             )
             if p_dt_str == today_str:
-                today_collected += Decimal(
-                    str(fp_doc.get("amount", 0))
-                ).quantize(Decimal("0.01"))
+                today_collected += amt_dec
                 today_transactions_count += 1
+
+        payment_mode_breakdown = _build_mode_summary(month_mode_totals, month_mode_counts)
+        all_time_payment_mode_breakdown = _build_mode_summary(all_mode_totals, all_mode_counts)
+        # Reconcile overall collected totals with payment-mode sums
+        all_time_collected = Decimal(str(all_time_payment_mode_breakdown["combined_total"])).quantize(Decimal("0.01"))
+        if selected_course is None:
+            monthly_collected = Decimal(str(payment_mode_breakdown["combined_total"])).quantize(Decimal("0.01"))
 
         # Count Fee Admins from `admins` collection
         all_admins = list(
@@ -349,6 +439,8 @@ class ReportService:
             "courses": batches,
             "monthly_breakdown": monthly_map,
             "yearly_breakdown": yearly_breakdown,
+            "payment_mode_breakdown": payment_mode_breakdown,
+            "all_time_payment_mode_breakdown": all_time_payment_mode_breakdown,
             "recent_payment_activity": recent_payments_raw,
             "recent_activity_logs": recent_activity_raw,
         }

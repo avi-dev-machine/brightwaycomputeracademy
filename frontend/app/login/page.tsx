@@ -244,14 +244,14 @@ function StudentLoginForm() {
 
 export default function StudentLoginPage() {
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row bg-[#F7F9FD]">
+    <div className="flex min-h-screen flex-col lg:flex-row bg-gradient-to-br from-[#F4F7FC] via-[#F7F9FD] to-[#EBF2FF]">
       {/* Left Brand Column */}
-      <div className="relative hidden lg:flex lg:w-1/2 flex-col justify-between bg-[#0A1F44] p-12 text-white overflow-hidden">
+      <div className="relative hidden lg:flex lg:w-[46%] flex-col justify-between bg-gradient-to-br from-[#071633] via-[#0F2C6B] to-[#1D4ED8] p-12 text-white overflow-hidden">
         <div
-          className="absolute inset-0 opacity-25"
+          className="absolute inset-0 opacity-35 pointer-events-none"
           style={{
             background:
-              "radial-gradient(circle at 20% 25%, rgba(59, 130, 246, 0.45), transparent 55%), radial-gradient(circle at 80% 75%, rgba(201, 162, 39, 0.3), transparent 55%)",
+              "radial-gradient(circle at 18% 20%, rgba(96, 165, 250, 0.45), transparent 50%), radial-gradient(circle at 82% 80%, rgba(232, 207, 122, 0.28), transparent 52%)",
           }}
         />
 
@@ -261,35 +261,50 @@ export default function StudentLoginPage() {
           </Link>
         </div>
 
-        <div className="relative z-10 max-w-lg space-y-5">
-          <span className="inline-block rounded-full bg-white/10 border border-[#C9A227]/40 text-[#E8CF7A] px-3.5 py-1 font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.2em]">
-            Affiliated to RGYCSM · ISO 9001:2015 Certified
+        <div className="relative z-10 max-w-md space-y-6">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/20 backdrop-blur-md text-[#E8CF7A] px-3.5 py-1 font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.2em]">
+            Affiliated to RGYCSM · ISO 9001:2015
           </span>
-          <h2 className="font-cormorant text-4xl sm:text-5xl font-semibold tracking-tight leading-[1.1]">
-            Brightway Student Self-Service &amp; Fee Ledger Portal.
+          <h2 className="font-cormorant text-4xl xl:text-5xl font-semibold tracking-tight leading-[1.08]">
+            Student Self-Service &amp; Fee Ledger Portal.
           </h2>
-          <p className="text-[#E6EEFB]/80 text-sm leading-relaxed">
-            Access your 12-month tuition fee ledger, pay monthly fees online via
-            Razorpay, download official PDF fee invoices, and generate your
-            digital Student ID card.
+          <p className="text-blue-100/85 text-sm leading-relaxed">
+            View your monthly tuition ledger, pay fees securely via Razorpay,
+            download verified PDF receipts, and access your digital Student ID
+            card from anywhere.
           </p>
+
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-3.5">
+              <p className="text-xs font-bold text-white">12-Month Ledger</p>
+              <p className="text-[11px] text-blue-100/75 mt-0.5">
+                Instant status &amp; PDF receipts
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-3.5">
+              <p className="text-xs font-bold text-white">Digital ID Card</p>
+              <p className="text-[11px] text-blue-100/75 mt-0.5">
+                Download CR80 PNG &amp; PDF
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div className="relative z-10 text-xs text-[#E6EEFB]/60 flex items-center justify-between font-mono-tech">
-          <span>&copy; {new Date().getFullYear()} BRIGHTWAY COMPUTER ACADEMY</span>
-          <span>18, Rajdanga Gold Park, Kolkata - 700 107 · WB-631</span>
+        <div className="relative z-10 text-[11px] text-blue-100/65 flex items-center justify-between font-mono-tech border-t border-white/10 pt-5">
+          <span>&copy; {new Date().getFullYear()} BRIGHTWAY</span>
+          <span>18, Rajdanga Gold Park, Kolkata - 700 107</span>
         </div>
       </div>
 
       {/* Right Student Login Form Column */}
-      <div className="flex flex-1 flex-col justify-center items-center p-6 sm:p-12">
-        <div className="w-full max-w-md mb-6 flex items-center justify-between">
+      <div className="flex flex-1 flex-col justify-center items-center p-5 sm:p-10">
+        <div className="w-full max-w-md mb-5 flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs font-semibold text-[#0A1F44]/70 hover:text-[#1D4ED8] transition-colors"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[#0A1F44]/75 hover:text-[#1D4ED8] transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Back to Brightway Home</span>
+            <span>Back to Home</span>
           </Link>
           <Link
             href="/admissions"
@@ -299,7 +314,7 @@ export default function StudentLoginPage() {
           </Link>
         </div>
 
-        <div className="w-full max-w-md rounded-[28px] soft-card p-7 sm:p-9">
+        <div className="w-full max-w-md rounded-3xl bg-white/95 backdrop-blur-xl border border-[#0A1F44]/10 shadow-[0_24px_60px_rgba(10,31,68,0.09)] p-7 sm:p-9">
           <Suspense
             fallback={
               <div className="text-sm text-[#0A1F44]/60">

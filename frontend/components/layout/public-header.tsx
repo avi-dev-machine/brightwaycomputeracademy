@@ -99,13 +99,13 @@ export function PublicHeader() {
           transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
         }}
       >
-        <div className="h-[1.5px] w-full gold-light-path opacity-80" />
+        <div className="h-[1.5px] w-full gold-light-path opacity-90" />
 
         <div
           className={`mx-auto transition-all duration-500 ${
             scrolled || mobileMenuOpen
-              ? "bg-white/90 backdrop-blur-xl border-b border-[#0A1F44]/10 shadow-[0_12px_36px_rgba(10,31,68,0.06)]"
-              : "bg-[#F7F9FD]/80 backdrop-blur-md border-b border-[#0A1F44]/[0.06]"
+              ? "bg-gradient-to-r from-[#0A1F44]/95 via-[#133883]/92 to-[#1D4ED8]/88 backdrop-blur-2xl border-b border-white/15 shadow-[0_14px_40px_rgba(10,31,68,0.24)]"
+              : "bg-gradient-to-r from-[#0A1F44]/88 via-[#153C8C]/84 to-[#1D4ED8]/80 backdrop-blur-xl border-b border-white/15 shadow-[0_8px_28px_rgba(10,31,68,0.14)]"
           }`}
         >
           <div className="mx-auto flex h-20 max-w-[1240px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
@@ -114,13 +114,13 @@ export function PublicHeader() {
               href="/"
               className="flex items-center gap-2.5 min-w-0 shrink-0 focus-visible:rounded-xl"
             >
-              <BrightwayCrestWordmark compact />
+              <BrightwayCrestWordmark compact dark />
             </Link>
 
             {/* Center: Primary Navigation Links */}
             <nav
               aria-label="Primary navigation"
-              className="hidden lg:flex items-center gap-1 rounded-full px-2 py-1.5 soft-inset"
+              className="hidden lg:flex items-center gap-1 rounded-full px-2 py-1.5 bg-white/10 border border-white/15 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
             >
               {primaryNavLinks.map((item) => {
                 const targetHref = resolveHref(item);
@@ -132,8 +132,8 @@ export function PublicHeader() {
                     href={targetHref}
                     className={`relative rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all duration-300 whitespace-nowrap ${
                       isActive
-                        ? "bg-white text-[#1D4ED8] shadow-xs"
-                        : "text-[#0A1F44]/78 hover:text-[#0A1F44] hover:bg-white/70"
+                        ? "bg-white text-[#0A1F44] shadow-xs"
+                        : "text-white/85 hover:text-white hover:bg-white/15"
                     }`}
                   >
                     {item.label}
@@ -147,11 +147,11 @@ export function PublicHeader() {
               {/* 1. Dedicated Student Login Button */}
               <Link
                 href={isStudentLoggedIn ? "/student" : "/login"}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#1D4ED8]/25 bg-white hover:border-[#1D4ED8] px-3 sm:px-3.5 py-2 text-xs font-semibold text-[#0A1F44] shadow-2xs transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/12 hover:bg-white/22 backdrop-blur-md px-3 sm:px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-all whitespace-nowrap"
               >
                 <GraduationCap
-                  className="h-3.5 w-3.5 text-[#1D4ED8]"
-                  strokeWidth={1.5}
+                  className="h-3.5 w-3.5 text-[#E8CF7A]"
+                  strokeWidth={1.6}
                 />
                 <span>
                   {isStudentLoggedIn ? "Student Dashboard" : "Student Login"}
@@ -167,7 +167,7 @@ export function PublicHeader() {
                 <button
                   type="button"
                   onClick={() => setAdminMenuOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A227]/45 bg-[#0A1F44] hover:bg-[#050F24] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E8CF7A]/45 bg-[#050F24]/70 hover:bg-[#050F24] backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-all whitespace-nowrap cursor-pointer"
                 >
                   <ShieldCheck
                     className="h-3.5 w-3.5 text-[#E8CF7A]"
@@ -178,7 +178,7 @@ export function PublicHeader() {
                 </button>
 
                 {adminMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white p-2.5 shadow-[0_20px_50px_rgba(10,31,68,0.16)] border border-[#C9A227]/35 z-50 space-y-1.5">
+                  <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white p-2.5 shadow-[0_20px_50px_rgba(10,31,68,0.22)] border border-[#C9A227]/35 z-50 space-y-1.5">
                     <p className="px-2.5 py-1 font-mono-tech text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C9A227]">
                       SELECT ADMIN PORTAL (PASSWORD REQUIRED)
                     </p>
@@ -220,10 +220,10 @@ export function PublicHeader() {
               {/* 3. Primary Pill CTA: "Apply Now" */}
               <Link
                 href="/admissions"
-                className="hidden md:inline-flex items-center gap-1.5 rounded-full btn-primary-gold-shimmer px-4.5 py-2 text-xs font-semibold tracking-wide whitespace-nowrap"
+                className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-[#F7F9FD] text-[#0A1F44] border border-white/80 shadow-[0_6px_20px_rgba(5,15,36,0.2)] px-4.5 py-2 text-xs font-bold tracking-wide transition-all whitespace-nowrap"
               >
                 <span>Apply Now</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-[#E8CF7A]" />
+                <ArrowUpRight className="h-3.5 w-3.5 text-[#1D4ED8]" />
               </Link>
 
               {/* Mobile Sheet Trigger */}
@@ -236,10 +236,10 @@ export function PublicHeader() {
                     : "Open navigation menu"
                 }
                 aria-expanded={mobileMenuOpen}
-                className="inline-flex lg:hidden h-10 w-10 items-center justify-center rounded-full border border-[#0A1F44]/12 bg-white text-[#0A1F44] shadow-2xs cursor-pointer"
+                className="inline-flex lg:hidden h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-white/12 text-white backdrop-blur-md shadow-2xs cursor-pointer"
               >
                 {mobileMenuOpen ? (
-                  <X className="h-4 w-4 text-[#1D4ED8]" />
+                  <X className="h-4 w-4 text-[#E8CF7A]" />
                 ) : (
                   <Menu className="h-4 w-4" />
                 )}

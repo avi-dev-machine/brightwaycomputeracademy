@@ -115,30 +115,30 @@ export default function FeeAdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Fee Admin Workspace Header (No KPI summary cards) */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Fee Admin Workspace Header */}
+      <div className="rounded-3xl bg-gradient-to-r from-[#0A1F44] via-[#133883] to-[#1D4ED8] p-6 sm:p-7 text-white shadow-[0_14px_36px_rgba(10,31,68,0.16)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-3 py-0.5 text-xs font-extrabold text-amber-900">
-            <ShieldCheck className="h-3.5 w-3.5 text-amber-700" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-[#E8CF7A]/40 backdrop-blur-md px-3 py-1 text-[11px] font-bold text-[#E8CF7A]">
+            <ShieldCheck className="h-3.5 w-3.5" />
             Fee Admin Workspace • {user?.display_name} ({user?.admin_id || "ADM001"})
           </span>
-          <h1 className="mt-1.5 font-display text-2xl font-extrabold text-slate-900">
+          <h1 className="mt-2 font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
             Student Fee Collection &amp; Billing Workspace
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Find a student below and click their Name or Student ID to open their
-            Student Profile, edit details or photo, check monthly fees, collect
-            payment, generate official bills, and send WhatsApp or SMS receipts.
+          <p className="text-xs sm:text-sm text-blue-100/85 mt-1 max-w-2xl">
+            Search any student below to open their profile, check monthly fees,
+            collect Cash/UPI payments, generate official bills, and send WhatsApp
+            or SMS receipts.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setShowAddStudentModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white px-4 py-2.5 text-xs font-extrabold shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-blue-50 text-[#0A1F44] px-4 py-2.5 text-xs font-extrabold shadow-sm transition-colors cursor-pointer"
           >
-            <Plus className="h-4 w-4 text-[#FBBF24]" />
+            <Plus className="h-4 w-4 text-[#1D4ED8]" />
             <span>Add New Student</span>
           </button>
         </div>

@@ -29,6 +29,10 @@ import { useToast } from "@/components/ui/toast";
 import { CardSkeleton } from "@/components/ui/skeleton";
 import { StudentDirectoryTable } from "@/components/students/student-directory-table";
 import { getDefaultActiveBillingPeriod } from "@/lib/utils";
+import {
+  PaymentModeAnalytics,
+  type PaymentModeBreakdown,
+} from "@/components/dashboard/payment-mode-analytics";
 
 interface DashboardAnalytics {
   active_month: string;
@@ -49,6 +53,8 @@ interface DashboardAnalytics {
   monthly_revenue_collected: number;
   monthly_pending_dues: number;
   all_time_revenue_collected: number;
+  payment_mode_breakdown?: PaymentModeBreakdown;
+  all_time_payment_mode_breakdown?: PaymentModeBreakdown;
   monthly_breakdown?: Record<
     string,
     {
@@ -195,164 +201,153 @@ export default function AdminDashboardPage() {
   };
 
   // ===========================================================================
-  // FEE ADMIN SIMPLIFIED DASHBOARD (Section 4)
+  // FEE ADMIN WORKSPACE DASHBOARD
   // ===========================================================================
   if (!isSuperAdmin) {
     return (
       <div className="space-y-6">
-        {/* Fee Admin Workspace Header */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Classy Gradient Header */}
+        <div className="rounded-3xl bg-gradient-to-r from-[#0A1F44] via-[#133883] to-[#1D4ED8] p-6 sm:p-7 text-white shadow-[0_14px_36px_rgba(10,31,68,0.16)] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-3 py-0.5 text-xs font-extrabold text-[#1E3A8A]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/20 backdrop-blur-md px-3 py-1 text-[11px] font-bold text-[#E8CF7A]">
               <ShieldCheck className="h-3.5 w-3.5" />
               Fee Admin Workspace • {user?.display_name} ({user?.admin_id || "ADM001"})
             </span>
-            <h1 className="mt-1.5 font-display text-2xl font-extrabold text-slate-900">
-              Student Fee Collection &amp; Billing Dashboard
+            <h1 className="mt-2 font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              Fee Collection &amp; Billing Desk
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Find a student below and click their Name or Student ID to open
-              their Student Profile, check monthly fees, collect payment,
-              generate official bills, and send WhatsApp reminders.
+            <p className="text-xs sm:text-sm text-blue-100/85 mt-1 max-w-2xl">
+              Track verified monthly collections, review payment modes, and
+              manage student invoices cleanly from December 2026 onward.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-[#1E3A8A]" />
-            <select
-              value={selectedMonthNum}
-              onChange={(e) => setSelectedMonthNum(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900"
-            >
-              {MONTHS_LIST.map((m) => (
-                <option key={m.num} value={m.num}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900"
-            >
-              {defaultPeriod.availableYearStrings.map((yr) => (
-                <option key={yr} value={yr}>
-                  {yr}
-                </option>
-              ))}
-            </select>
+          <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+            <div className="inline-flex items-center gap-2 rounded-xl bg-white/12 border border-white/20 backdrop-blur-md px-3 py-2">
+              <Calendar className="h-4 w-4 text-[#E8CF7A]" />
+              <select
+                value={selectedMonthNum}
+                onChange={(e) => setSelectedMonthNum(e.target.value)}
+                className="bg-transparent text-xs font-extrabold text-white focus:outline-hidden cursor-pointer"
+              >
+                {MONTHS_LIST.map((m) => (
+                  <option key={m.num} value={m.num} className="text-slate-900">
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+              <span className="text-white/30">|</span>
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(e.target.value)}
+                className="bg-transparent text-xs font-extrabold text-white focus:outline-hidden cursor-pointer"
+              >
+                {defaultPeriod.availableYearStrings.map((yr) => (
+                  <option key={yr} value={yr} className="text-slate-900">
+                    {yr}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
-        {/* Section 4: Fee Admin Dashboard Statistics (6 cards from real DB records) */}
+        {/* Section 1: Overall Collection Overview */}
         {statsLoading || !stats ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[1, 2, 3, 4].map((i) => (
               <CardSkeleton key={i} />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase text-slate-500">
-                  Total Collections
-                </span>
-                <Wallet className="h-4 w-4 text-[#1E3A8A]" />
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_4px_16px_rgba(10,31,68,0.03)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Total Fee Collection
+                  </span>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-[#0A1F44]">
+                    <Wallet className="h-4 w-4" />
+                  </div>
+                </div>
+                <p className="mt-3 text-2xl font-black tracking-tight text-[#0A1F44]">
+                  ₹{(stats.all_time_revenue_collected || 0).toLocaleString("en-IN")}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {stats.total_paid_invoices || 0} verified invoices since Dec 2026
+                </p>
               </div>
-              <p className="mt-2 text-xl font-black text-slate-900">
-                ₹{(stats.all_time_revenue_collected || 0).toLocaleString("en-IN")}
-              </p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                {stats.total_paid_invoices || 0} settled invoices
-              </p>
+
+              <div className="rounded-2xl border border-blue-200/80 bg-blue-50/40 p-5 shadow-[0_4px_16px_rgba(10,31,68,0.03)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#1E3A8A]">
+                    {stats.active_month_label}
+                  </span>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 text-[#1D4ED8]">
+                    <TrendingUp className="h-4 w-4" />
+                  </div>
+                </div>
+                <p className="mt-3 text-2xl font-black tracking-tight text-[#1E3A8A]">
+                  ₹{(stats.monthly_revenue_collected || 0).toLocaleString("en-IN")}
+                </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {stats.paid_students_count || 0} students paid this month
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-rose-200/80 bg-rose-50/40 p-5 shadow-[0_4px_16px_rgba(10,31,68,0.03)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800">
+                    Pending Dues
+                  </span>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
+                    <AlertCircle className="h-4 w-4" />
+                  </div>
+                </div>
+                <p className="mt-3 text-2xl font-black tracking-tight text-rose-700">
+                  ₹{(stats.monthly_pending_dues || 0).toLocaleString("en-IN")}
+                </p>
+                <p className="mt-1 text-xs text-rose-700/90">
+                  {stats.unpaid_students_count || 0} unpaid in {stats.active_month_label}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-5 shadow-[0_4px_16px_rgba(10,31,68,0.03)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                    Today&apos;s Collection
+                  </span>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                    <CheckCircle2 className="h-4 w-4" />
+                  </div>
+                </div>
+                <p className="mt-3 text-2xl font-black tracking-tight text-emerald-700">
+                  ₹{(stats.today_revenue_collected || 0).toLocaleString("en-IN")}
+                </p>
+                <p className="mt-1 text-xs text-emerald-800/80">
+                  {stats.today_transactions_count || 0} payments recorded today
+                </p>
+              </div>
             </div>
 
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase text-emerald-800">
-                  Today&apos;s Collections
-                </span>
-                <TrendingUp className="h-4 w-4 text-emerald-600" />
-              </div>
-              <p className="mt-2 text-xl font-black text-emerald-700">
-                ₹{(stats.today_revenue_collected || 0).toLocaleString("en-IN")}
-              </p>
-              <p className="mt-0.5 text-[11px] text-emerald-700">
-                {stats.today_transactions_count || 0} payments today
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase text-[#1E3A8A]">
-                  Current Month ({stats.active_month_label})
-                </span>
-                <TrendingUp className="h-4 w-4 text-[#2563EB]" />
-              </div>
-              <p className="mt-2 text-xl font-black text-[#1E3A8A]">
-                ₹{(stats.monthly_revenue_collected || 0).toLocaleString("en-IN")}
-              </p>
-              <p className="mt-0.5 text-[11px] text-slate-600">
-                Collected for {stats.active_month}
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-red-200 bg-red-50/40 p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase text-red-800">
-                  Total Pending Payments
-                </span>
-                <AlertCircle className="h-4 w-4 text-red-600" />
-              </div>
-              <p className="mt-2 text-xl font-black text-red-700">
-                ₹{(stats.monthly_pending_dues || 0).toLocaleString("en-IN")}
-              </p>
-              <p className="mt-0.5 text-[11px] text-red-700">
-                Pending for {stats.active_month}
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase text-slate-500">
-                  Paid Students
-                </span>
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              </div>
-              <p className="mt-2 text-xl font-black text-emerald-700">
-                {stats.paid_students_count || 0}
-              </p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                {stats.active_month_label}
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase text-slate-500">
-                  Unpaid Students
-                </span>
-                <AlertCircle className="h-4 w-4 text-red-600" />
-              </div>
-              <p className="mt-2 text-xl font-black text-red-700">
-                {stats.unpaid_students_count || 0}
-              </p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                {stats.active_month_label}
-              </p>
-            </div>
-          </div>
+            {/* Section 2: Collection by Payment Mode (Cash, UPI, Razorpay) */}
+            <PaymentModeAnalytics
+              monthLabel={stats.active_month_label}
+              monthBreakdown={stats.payment_mode_breakdown}
+              allTimeBreakdown={stats.all_time_payment_mode_breakdown}
+            />
+          </>
         )}
 
-        {/* Strict 4-Column Shared Student Directory */}
+        {/* Student Directory */}
         <StudentDirectoryTable />
       </div>
     );
   }
 
   // ===========================================================================
-  // SUPER ADMIN COMPREHENSIVE DASHBOARD (Section 6)
+  // SUPER ADMIN EXECUTIVE DASHBOARD
   // ===========================================================================
   const monthlySummaries = stats?.monthly_breakdown
     ? Object.values(stats.monthly_breakdown).sort((a, b) =>
@@ -362,43 +357,44 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Super Admin Overview Header */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Executive Gradient Header */}
+      <div className="rounded-3xl bg-gradient-to-r from-[#071633] via-[#113175] to-[#1D4ED8] p-6 sm:p-7 text-white shadow-[0_14px_36px_rgba(10,31,68,0.18)] flex flex-col xl:flex-row xl:items-center justify-between gap-5">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-3 py-0.5 text-xs font-extrabold text-[#1E3A8A]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-[#E8CF7A]/40 backdrop-blur-md px-3 py-1 text-[11px] font-bold text-[#E8CF7A]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Super Admin Overview • {user?.display_name} ({user?.email || "rgycsm.kolkata@gmail.com"})
+            Super Admin • {user?.display_name || "Abhijit Paul"} ({user?.email || "rgycsm.kolkata@gmail.com"})
           </span>
-          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-            Academy Administration &amp; Financial Overview
+          <h1 className="mt-2 font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            Academy Financial &amp; Operations Overview
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Complete control over students, Fee Admins, payments, invoices,
-            monthly absences, and audit logs.
+          <p className="text-xs sm:text-sm text-blue-100/85 mt-1 max-w-2xl">
+            Live database-reconciled fee collections starting December 2026,
+            payment-mode analytics, student enrollment, and audit logs.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-[#1E3A8A]" />
+        <div className="flex flex-wrap items-center gap-2.5 self-start xl:self-auto">
+          <div className="inline-flex items-center gap-2 rounded-xl bg-white/12 border border-white/20 backdrop-blur-md px-3 py-2">
+            <Calendar className="h-4 w-4 text-[#E8CF7A]" />
             <select
               value={selectedMonthNum}
               onChange={(e) => setSelectedMonthNum(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900"
+              className="bg-transparent text-xs font-extrabold text-white focus:outline-hidden cursor-pointer"
             >
               {MONTHS_LIST.map((m) => (
-                <option key={m.num} value={m.num}>
+                <option key={m.num} value={m.num} className="text-slate-900">
                   {m.name}
                 </option>
               ))}
             </select>
+            <span className="text-white/30">|</span>
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900"
+              className="bg-transparent text-xs font-extrabold text-white focus:outline-hidden cursor-pointer"
             >
               {defaultPeriod.availableYearStrings.map((yr) => (
-                <option key={yr} value={yr}>
+                <option key={yr} value={yr} className="text-slate-900">
                   {yr}
                 </option>
               ))}
@@ -408,154 +404,179 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={() => setShowAddStudentModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white px-4 py-2 text-xs font-extrabold shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-blue-50 text-[#0A1F44] px-4 py-2 text-xs font-extrabold shadow-sm transition-colors cursor-pointer"
           >
-            <Plus className="h-4 w-4 text-[#FBBF24]" />
-            <span>Add New Student</span>
+            <Plus className="h-4 w-4 text-[#1D4ED8]" />
+            <span>Add Student</span>
           </button>
 
           <Link
             href="/admin/fee-admins"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 px-3.5 py-2 text-xs font-bold"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 hover:bg-white/20 text-white backdrop-blur-md px-3.5 py-2 text-xs font-bold transition-colors"
           >
-            <UserCog className="h-4 w-4 text-[#1E3A8A]" />
-            <span>Manage Fee Admins</span>
+            <UserCog className="h-4 w-4 text-[#E8CF7A]" />
+            <span>Fee Admins</span>
           </Link>
         </div>
       </div>
 
-      {/* Section 6: Super Admin Dashboard Statistics (8 KPI Cards) */}
+      {/* Section 1: Overall Collection Overview (4 Primary Financial Cards) */}
       {statsLoading || !stats ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+          {[1, 2, 3, 4].map((i) => (
             <CardSkeleton key={i} />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3.5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase text-slate-500">
-                Total Students
-              </span>
-              <Users className="h-4 w-4 text-[#1E3A8A]" />
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_6px_20px_rgba(10,31,68,0.04)]">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Total Fee Collection
+                </span>
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-[#0A1F44]">
+                  <Wallet className="h-4 w-4" />
+                </div>
+              </div>
+              <p className="mt-3 text-2xl sm:text-3xl font-black tracking-tight text-[#0A1F44]">
+                ₹{(stats.all_time_revenue_collected || 0).toLocaleString("en-IN")}
+              </p>
+              <p className="mt-1.5 text-xs text-slate-500">
+                {stats.total_paid_invoices || 0} verified invoices since Dec 2026
+              </p>
             </div>
-            <p className="mt-2 text-xl font-black text-slate-900">
-              {stats.total_students}
-            </p>
-            <p className="mt-0.5 text-[10px] text-slate-500">
-              Enrolled records
-            </p>
+
+            <div className="rounded-2xl border border-blue-200/80 bg-blue-50/40 p-5 shadow-[0_6px_20px_rgba(10,31,68,0.04)]">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#1E3A8A]">
+                  {stats.active_month_label} Collection
+                </span>
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-[#1D4ED8]">
+                  <TrendingUp className="h-4 w-4" />
+                </div>
+              </div>
+              <p className="mt-3 text-2xl sm:text-3xl font-black tracking-tight text-[#1E3A8A]">
+                ₹{(stats.monthly_revenue_collected || 0).toLocaleString("en-IN")}
+              </p>
+              <p className="mt-1.5 text-xs text-slate-600">
+                {stats.paid_students_count} paid students ({stats.active_month})
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-rose-200/80 bg-rose-50/40 p-5 shadow-[0_6px_20px_rgba(10,31,68,0.04)]">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800">
+                  Pending Dues
+                </span>
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
+                  <AlertCircle className="h-4 w-4" />
+                </div>
+              </div>
+              <p className="mt-3 text-2xl sm:text-3xl font-black tracking-tight text-rose-700">
+                ₹{(stats.monthly_pending_dues || 0).toLocaleString("en-IN")}
+              </p>
+              <p className="mt-1.5 text-xs text-rose-700/90">
+                {stats.unpaid_students_count} unpaid students ({stats.active_month})
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-5 shadow-[0_6px_20px_rgba(10,31,68,0.04)]">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                  Today&apos;s Collection
+                </span>
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                  <CheckCircle2 className="h-4 w-4" />
+                </div>
+              </div>
+              <p className="mt-3 text-2xl sm:text-3xl font-black tracking-tight text-emerald-700">
+                ₹{(stats.today_revenue_collected || 0).toLocaleString("en-IN")}
+              </p>
+              <p className="mt-1.5 text-xs text-emerald-800/80">
+                {stats.today_transactions_count || 0} payments recorded today
+              </p>
+            </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase text-slate-500">
-                Active Students
-              </span>
-              <UserCheck className="h-4 w-4 text-emerald-600" />
-            </div>
-            <p className="mt-2 text-xl font-black text-emerald-700">
-              {stats.active_students}
-            </p>
-            <p className="mt-0.5 text-[10px] text-slate-500">
-              {stats.inactive_students || 0} inactive
-            </p>
-          </div>
+          {/* Section 2: Collection by Payment Mode (Cash, UPI, Razorpay + Donut) */}
+          <PaymentModeAnalytics
+            monthLabel={stats.active_month_label}
+            monthBreakdown={stats.payment_mode_breakdown}
+            allTimeBreakdown={stats.all_time_payment_mode_breakdown}
+          />
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase text-slate-500">
-                Total Fee Admins
-              </span>
-              <UserCog className="h-4 w-4 text-[#2563EB]" />
+          {/* Section 3: Compact Academy & Operations Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 flex items-center justify-between shadow-2xs">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Total Students
+                </p>
+                <p className="text-xl font-black text-slate-900 mt-0.5">
+                  {stats.total_students}
+                </p>
+              </div>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-[#1E3A8A]">
+                <Users className="h-4 w-4" />
+              </div>
             </div>
-            <p className="mt-2 text-xl font-black text-[#1E3A8A]">
-              {stats.total_fee_admins ?? 1}
-            </p>
-            <p className="mt-0.5 text-[10px] text-slate-500">
-              {stats.active_fee_admins ?? 1} active accounts
-            </p>
-          </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase text-slate-500">
-                Total Collections
-              </span>
-              <Wallet className="h-4 w-4 text-[#1E3A8A]" />
+            <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 flex items-center justify-between shadow-2xs">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Active Students
+                </p>
+                <p className="text-xl font-black text-emerald-700 mt-0.5">
+                  {stats.active_students}{" "}
+                  <span className="text-[11px] font-semibold text-slate-400">
+                    ({stats.inactive_students || 0} inactive)
+                  </span>
+                </p>
+              </div>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                <UserCheck className="h-4 w-4" />
+              </div>
             </div>
-            <p className="mt-2 text-xl font-black text-slate-900">
-              ₹{(stats.all_time_revenue_collected || 0).toLocaleString("en-IN")}
-            </p>
-            <p className="mt-0.5 text-[10px] text-slate-500">
-              {stats.total_paid_invoices || 0} invoices
-            </p>
-          </div>
 
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase text-emerald-800">
-                Today&apos;s Collections
-              </span>
-              <TrendingUp className="h-4 w-4 text-emerald-600" />
+            <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 flex items-center justify-between shadow-2xs">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Fee Admins
+                </p>
+                <p className="text-xl font-black text-[#1E3A8A] mt-0.5">
+                  {stats.total_fee_admins ?? 1}{" "}
+                  <span className="text-[11px] font-semibold text-slate-400">
+                    ({stats.active_fee_admins ?? 1} active)
+                  </span>
+                </p>
+              </div>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#2563EB]">
+                <UserCog className="h-4 w-4" />
+              </div>
             </div>
-            <p className="mt-2 text-xl font-black text-emerald-700">
-              ₹{(stats.today_revenue_collected || 0).toLocaleString("en-IN")}
-            </p>
-            <p className="mt-0.5 text-[10px] text-emerald-700">
-              {stats.today_transactions_count || 0} payments today
-            </p>
-          </div>
 
-          <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase text-[#1E3A8A]">
-                Monthly Collections
-              </span>
-              <TrendingUp className="h-4 w-4 text-[#2563EB]" />
+            <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 flex items-center justify-between shadow-2xs">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Monthly Absences
+                </p>
+                <p className="text-xl font-black text-slate-800 mt-0.5">
+                  {stats.absent_students_count || 0}{" "}
+                  <span className="text-[11px] font-semibold text-slate-400">
+                    ({stats.total_monthly_absences || 0} total)
+                  </span>
+                </p>
+              </div>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+                <CalendarOff className="h-4 w-4" />
+              </div>
             </div>
-            <p className="mt-2 text-xl font-black text-[#1E3A8A]">
-              ₹{(stats.monthly_revenue_collected || 0).toLocaleString("en-IN")}
-            </p>
-            <p className="mt-0.5 text-[10px] text-slate-600">
-              {stats.paid_students_count} paid ({stats.active_month})
-            </p>
           </div>
-
-          <div className="rounded-2xl border border-red-200 bg-red-50/40 p-4 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase text-red-800">
-                Pending Payments
-              </span>
-              <AlertCircle className="h-4 w-4 text-red-600" />
-            </div>
-            <p className="mt-2 text-xl font-black text-red-700">
-              ₹{(stats.monthly_pending_dues || 0).toLocaleString("en-IN")}
-            </p>
-            <p className="mt-0.5 text-[10px] text-red-700">
-              {stats.unpaid_students_count} unpaid ({stats.active_month})
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase text-slate-500">
-                Absent for Month
-              </span>
-              <CalendarOff className="h-4 w-4 text-slate-600" />
-            </div>
-            <p className="mt-2 text-xl font-black text-slate-800">
-              {stats.absent_students_count || 0}
-            </p>
-            <p className="mt-0.5 text-[10px] text-slate-500">
-              {stats.total_monthly_absences || 0} total exemptions
-            </p>
-          </div>
-        </div>
+        </>
       )}
 
-      {/* Strict 4-Column Shared Student Directory */}
+      {/* Section 4: Student Directory */}
       <StudentDirectoryTable />
 
       {/* Monthly & Yearly Collection Summaries + Recent Transactions & Administrative Activities */}
