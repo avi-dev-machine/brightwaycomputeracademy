@@ -144,14 +144,14 @@ export function PublicHeader() {
 
             {/* Right: Separate Student Login Button + Separate Admin Portal Button + Apply Now */}
             <div className="flex items-center gap-2 shrink-0">
-              {/* 1. Dedicated Student Login Button */}
+              {/* 1. Dedicated Highlighted Student Login Button */}
               <Link
                 href={isStudentLoggedIn ? "/student" : "/login"}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/12 hover:bg-white/22 backdrop-blur-md px-3 sm:px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-all whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#FDE68A]/80 bg-gradient-to-r from-[#FBBF24] to-[#F59E0B] hover:from-[#FCD34D] hover:to-[#FBBF24] px-3.5 sm:px-4 py-2 text-xs font-extrabold text-[#0A1F44] shadow-[0_6px_18px_rgba(245,158,11,0.38)] transition-all whitespace-nowrap"
               >
                 <GraduationCap
-                  className="h-3.5 w-3.5 text-[#E8CF7A]"
-                  strokeWidth={1.6}
+                  className="h-3.5 w-3.5 text-[#0A1F44]"
+                  strokeWidth={2}
                 />
                 <span>
                   {isStudentLoggedIn ? "Student Dashboard" : "Student Login"}

@@ -2,19 +2,15 @@
 
 import { useEffect, useState } from "react";
 
-const SESSION_KEY = "bw_academy_preloader_seen_v2";
-const WORDMARK_LETTERS = "Brightway".split("");
+const SESSION_KEY = "bw_academy_preloader_seen_v3";
 
 /**
- * Signature Institute Crest Unveiling Preloader (`components/ui/Preloader.tsx`):
- * - Full-screen ivory (`#F7F9FD`) background with 4% dot-grid and soft blue radial glow.
- * - Continuous gold stroke monogram "B" draws itself (~1.1s).
- * - Serif wordmark "Brightway" fades up letter-by-letter (60ms stagger, blur-to-sharp),
- *   followed by "COMPUTER ACADEMY" in wide uppercase tracking.
- * - Hairline 1px gold progress bar (180px) + JetBrains Mono tabular percentage counter (00..100).
- * - Light sweep across wordmark at 100%, then splits into top/bottom panels sliding apart
- *   vertically with `cubic-bezier(0.76, 0, 0.24, 1)` over ~900ms and a thin gold seam line.
- * - Plays once per session (`sessionStorage`); respects `prefers-reduced-motion`.
+ * Signature Brightway Logo Glassy Preloader (`components/ui/Preloader.tsx`):
+ * - Royal navy-to-blue radial ambient backdrop matching the academy's glassy aesthetic.
+ * - Official Brightway Computer Education logo (`/brightway-logo.png`) framed in a frosted
+ *   glass crest medallion with a smooth dual-ring orbital halo (champagne gold + royal blue).
+ * - Crisp serif wordmark, hairline gold-to-blue progress bar, and tabular percentage counter.
+ * - Smooth vertical curtain reveal on completion; plays once per session and respects reduced motion.
  */
 export function Preloader() {
   const [phase, setPhase] = useState<"hidden" | "active" | "parting">("hidden");
@@ -40,7 +36,7 @@ export function Preloader() {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    const durationMs = reducedMotion ? 600 : 1450;
+    const durationMs = reducedMotion ? 450 : 1250;
     const start = performance.now();
     let rafId = 0;
     let partTimer: ReturnType<typeof setTimeout> | null = null;
@@ -49,7 +45,6 @@ export function Preloader() {
     const tick = (now: number) => {
       const elapsed = now - start;
       const ratio = Math.min(1, elapsed / durationMs);
-      // Smooth ease-out curve for tabular counter
       const eased = 1 - Math.pow(1 - ratio, 3);
       setProgress(Math.round(eased * 100));
 
@@ -61,8 +56,8 @@ export function Preloader() {
           document.body.style.overflow = prevOverflow;
           doneTimer = setTimeout(() => {
             setPhase("hidden");
-          }, 880);
-        }, 180);
+          }, 760);
+        }, 140);
       }
     };
 
@@ -88,7 +83,7 @@ export function Preloader() {
     >
       {/* Top Curtain Panel */}
       <div
-        className="absolute inset-x-0 top-0 h-1/2 bg-[#F7F9FD] ivory-dot-grid transition-transform duration-[880ms]"
+        className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-[#050F24] via-[#0A2259] to-[#0F2E73] transition-transform duration-[760ms]"
         style={{
           transitionTimingFunction: "cubic-bezier(0.76, 0, 0.24, 1)",
           transform: isParting ? "translateY(-102%)" : "translateY(0%)",
@@ -98,14 +93,14 @@ export function Preloader() {
           className="absolute inset-0"
           style={{
             background:
-              "radial-gradient(circle at 50% 100%, rgba(29, 78, 216, 0.08), transparent 62%)",
+              "radial-gradient(circle at 50% 100%, rgba(59, 130, 246, 0.32), transparent 62%)",
           }}
         />
       </div>
 
       {/* Bottom Curtain Panel */}
       <div
-        className="absolute inset-x-0 bottom-0 h-1/2 bg-[#F7F9FD] ivory-dot-grid transition-transform duration-[880ms]"
+        className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#050F24] via-[#0A2259] to-[#0F2E73] transition-transform duration-[760ms]"
         style={{
           transitionTimingFunction: "cubic-bezier(0.76, 0, 0.24, 1)",
           transform: isParting ? "translateY(102%)" : "translateY(0%)",
@@ -115,136 +110,96 @@ export function Preloader() {
           className="absolute inset-0"
           style={{
             background:
-              "radial-gradient(circle at 50% 0%, rgba(201, 162, 39, 0.09), transparent 58%)",
+              "radial-gradient(circle at 50% 0%, rgba(232, 207, 122, 0.2), transparent 58%)",
           }}
         />
       </div>
 
-      {/* Gold Seam Line that lingers briefly as panels part */}
+      {/* Subtle Gold Seam Line */}
       <div
-        className="
-          absolute inset-x-0 top-1/2 -translate-y-1/2 h-[1px] gold-light-path
-          transition-opacity duration-700
-        "
+        className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[1px] gold-light-path transition-opacity duration-500"
         style={{
-          opacity: isParting ? 0 : 0.75,
+          opacity: isParting ? 0 : 0.55,
         }}
       />
 
-      {/* Centre Crest & Counter */}
+      {/* Center Medallion, Brightway Logo & Progress */}
       <div
         className="relative z-10 flex h-full w-full flex-col items-center justify-center px-6 transition-all duration-500"
         style={{
           opacity: isParting ? 0 : 1,
-          transform: isParting ? "scale(0.97)" : "scale(1)",
+          transform: isParting ? "scale(0.95)" : "scale(1)",
         }}
       >
-        {/* 1. Monogram "B" formed from a single continuous gold line */}
-        <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl soft-card mb-6">
+        {/* Dual Orbital Halo + Official Brightway Logo */}
+        <div className="relative flex h-32 w-32 items-center justify-center mb-7">
+          {/* Outer Soft Ambient Glow */}
+          <div className="absolute inset-0 rounded-full bg-blue-400/20 blur-2xl animate-pulse" />
+
+          {/* Outer Gold Orbital Arc */}
           <svg
-            viewBox="0 0 80 80"
-            className="h-12 w-12"
+            viewBox="0 0 128 128"
+            className="absolute inset-0 h-full w-full animate-spin"
+            style={{ animationDuration: "3.4s" }}
             fill="none"
-            xmlns="http://www.w3.org/2000/svg"
           >
-            <defs>
-              <linearGradient
-                id="preloaderGoldGrad"
-                x1="12"
-                y1="10"
-                x2="68"
-                y2="70"
-                gradientUnits="userSpaceOnUse"
-              >
-                <stop offset="0%" stopColor="#C9A227" />
-                <stop offset="50%" stopColor="#E8CF7A" />
-                <stop offset="100%" stopColor="#C9A227" />
-              </linearGradient>
-            </defs>
-            {/* Outer delicate octagonal crest hairline */}
-            <rect
-              x="8"
-              y="8"
-              width="64"
-              height="64"
-              rx="18"
-              stroke="url(#preloaderGoldGrad)"
-              strokeWidth="1"
-              strokeOpacity="0.4"
+            <circle
+              cx="64"
+              cy="64"
+              r="58"
+              stroke="rgba(255,255,255,0.12)"
+              strokeWidth="1.5"
             />
-            {/* Continuous single-line monogram "B" */}
             <path
-              d="M27 60 V20 H44 C51 20 55 24 55 29.5 C55 34.5 51 38 44.5 39 C52.5 39.8 57 44 57 50 C57 56.2 51.5 60 43.5 60 H23"
-              stroke="url(#preloaderGoldGrad)"
-              strokeWidth="2.2"
+              d="M 64 6 A 58 58 0 0 1 116 38"
+              stroke="#E8CF7A"
+              strokeWidth="2.5"
               strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray="210"
-              strokeDashoffset={210 - (210 * Math.min(100, progress * 1.25)) / 100}
-              style={{
-                transition: "stroke-dashoffset 120ms linear",
-              }}
+            />
+            <path
+              d="M 64 122 A 58 58 0 0 1 12 90"
+              stroke="#60A5FA"
+              strokeWidth="2.5"
+              strokeLinecap="round"
             />
           </svg>
+
+          {/* Frosted Glass Crest Card Holding Brightway Logo */}
+          <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-white/95 p-3.5 shadow-[0_14px_40px_rgba(5,15,36,0.45)] ring-2 ring-[#E8CF7A]/60">
+            <img
+              src="/brightway-logo.png"
+              alt="Brightway Computer Education"
+              className="h-full w-full object-contain"
+            />
+          </div>
         </div>
 
-        {/* 2. Serif Wordmark "Brightway" letter-by-letter + light sweep */}
-        <div className="relative overflow-hidden px-4 py-1 text-center">
-          <div
-            className="font-cormorant text-4xl sm:text-5xl font-semibold tracking-[-0.02em] text-[#0A1F44] flex items-center justify-center"
-            aria-label="Brightway"
-          >
-            {WORDMARK_LETTERS.map((char, idx) => {
-              const threshold = idx * 7;
-              const visible = progress >= threshold;
-              return (
-                <span
-                  key={idx}
-                  className="inline-block transition-all duration-500"
-                  style={{
-                    transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
-                    opacity: visible ? 1 : 0,
-                    transform: visible ? "translateY(0px)" : "translateY(10px)",
-                    filter: visible ? "blur(0px)" : "blur(4px)",
-                  }}
-                >
-                  {char}
-                </span>
-              );
-            })}
-          </div>
-
-          {/* Subtle light sweep across wordmark when progress approaches 100 */}
-          <div
-            className="pointer-events-none absolute inset-y-0 w-20 bg-gradient-to-r from-transparent via-[#E8CF7A]/45 to-transparent transition-all duration-700"
-            style={{
-              left: progress >= 92 ? "110%" : "-40%",
-            }}
-          />
-
-          <p
-            className="mt-1.5 font-manrope text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.34em] text-[#0A1F44]/75 transition-all duration-700"
-            style={{
-              opacity: progress > 35 ? 1 : 0,
-              transform: progress > 35 ? "translateY(0)" : "translateY(6px)",
-            }}
-          >
-            COMPUTER ACADEMY
+        {/* Serif Wordmark & Subtitle */}
+        <div className="text-center space-y-1.5">
+          <h2 className="font-cormorant text-3xl sm:text-4xl font-semibold tracking-tight text-white">
+            Brightway{" "}
+            <span className="italic font-medium text-[#E8CF7A]">
+              Computer Academy
+            </span>
+          </h2>
+          <p className="font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.26em] text-blue-200/80">
+            WHERE CODE BECOMES CRAFT · ASC WB-631
           </p>
         </div>
 
-        {/* 3. Hairline 1px Gold Progress Bar (180px wide) + Tabular Mono Percentage */}
-        <div className="mt-7 flex flex-col items-center gap-2.5">
-          <div className="h-[1.5px] w-[180px] overflow-hidden rounded-full bg-[#E6EEFB]">
+        {/* Luminous Progress Bar + Percentage */}
+        <div className="mt-7 w-56 space-y-2.5">
+          <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/15">
             <div
-              className="h-full bg-gradient-to-r from-[#C9A227] via-[#E8CF7A] to-[#C9A227] transition-all duration-100"
+              className="h-full rounded-full bg-gradient-to-r from-[#60A5FA] via-[#E8CF7A] to-[#F59E0B] transition-all duration-100"
               style={{ width: `${progress}%` }}
             />
           </div>
-          <div className="flex items-center gap-2 font-mono-tech text-[11px] tracking-[0.2em] text-[#0A1F44]/70 tabular-nums">
-            <span>WHERE CODE BECOMES CRAFT</span>
-            <span className="text-[#C9A227]">·</span>
-            <span className="font-semibold text-[#0A1F44]">{formattedPct}%</span>
+          <div className="flex items-center justify-between font-mono-tech text-[10px] tracking-[0.18em] text-blue-200/70">
+            <span>INITIALISING PORTAL</span>
+            <span className="tabular-nums font-bold text-[#E8CF7A]">
+              {formattedPct}%
+            </span>
           </div>
         </div>
       </div>

@@ -29,81 +29,102 @@ import { useAuth } from "@/providers/auth-provider";
 import { api } from "@/lib/api/client";
 import { useToast } from "@/components/ui/toast";
 
-// Section 6: Super Admin Navigation
-const superAdminNavItems = [
+// Section 6: Super Admin Navigation (Organized into meaningful operational groups)
+const superAdminNavGroups = [
   {
-    href: "/admin",
-    label: "Overview",
-    icon: LayoutDashboard,
-    exact: true,
+    title: "Overview & Finance",
+    items: [
+      {
+        href: "/admin",
+        label: "Overview",
+        icon: LayoutDashboard,
+        exact: true,
+      },
+      {
+        href: "/admin/fees",
+        label: "Fee Collection",
+        icon: CreditCard,
+      },
+      {
+        href: "/admin/receipts",
+        label: "Invoices",
+        icon: FileText,
+      },
+      {
+        href: "/admin/cash-flow",
+        label: "Cash Flow",
+        icon: Wallet,
+      },
+    ],
   },
   {
-    href: "/admin/students",
-    label: "Students",
-    icon: Users,
+    title: "Students & Admissions",
+    items: [
+      {
+        href: "/admin/students",
+        label: "Students",
+        icon: Users,
+      },
+      {
+        href: "/admin/admissions",
+        label: "Online Admissions",
+        icon: FileCheck2,
+      },
+      {
+        href: "/admin/absences",
+        label: "Monthly Absence",
+        icon: CalendarOff,
+      },
+      {
+        href: "/admin/import",
+        label: "Excel Import & Export",
+        icon: Upload,
+      },
+    ],
   },
   {
-    href: "/admin/fee-admins",
-    label: "Fee Admin Management",
-    icon: UserCog,
+    title: "Campus & Outreach",
+    items: [
+      {
+        href: "/admin/notifications",
+        label: "Notifications",
+        icon: Bell,
+      },
+      {
+        href: "/admin/albums",
+        label: "Photo Albums",
+        icon: Images,
+      },
+    ],
   },
   {
-    href: "/admin/fees",
-    label: "Fee Collection",
-    icon: CreditCard,
-  },
-  {
-    href: "/admin/receipts",
-    label: "Invoices",
-    icon: FileText,
-  },
-  {
-    href: "/admin/absences",
-    label: "Monthly Absence",
-    icon: CalendarOff,
-  },
-  {
-    href: "/admin/notifications",
-    label: "Notifications",
-    icon: Bell,
-  },
-  {
-    href: "/admin/activity-logs",
-    label: "Activity Logs",
-    icon: Activity,
-  },
-  {
-    href: "/admin/settings",
-    label: "Settings",
-    icon: Settings,
-  },
-  {
-    href: "/admin/account",
-    label: "My Account",
-    icon: UserCheck,
-  },
-  // Additional preserved Super Admin modules
-  {
-    href: "/admin/cash-flow",
-    label: "Cash Flow",
-    icon: Wallet,
-  },
-  {
-    href: "/admin/admissions",
-    label: "Online Admissions",
-    icon: FileCheck2,
-  },
-  {
-    href: "/admin/albums",
-    label: "Photo Albums",
-    icon: Images,
-  },
-  {
-    href: "/admin/import",
-    label: "Excel Import & Export",
-    icon: Upload,
+    title: "Administration",
+    items: [
+      {
+        href: "/admin/fee-admins",
+        label: "Fee Admin Management",
+        icon: UserCog,
+      },
+      {
+        href: "/admin/activity-logs",
+        label: "Activity Logs",
+        icon: Activity,
+      },
+      {
+        href: "/admin/settings",
+        label: "Settings",
+        icon: Settings,
+      },
+      {
+        href: "/admin/account",
+        label: "My Account",
+        icon: UserCheck,
+      },
+    ],
   },
 ];
+
+const superAdminNavItems = superAdminNavGroups.flatMap((g) => g.items);
 
 export function AdminLayout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -322,28 +343,35 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-4 overflow-y-auto">
-          {visibleNavItems.map((item) => {
-            const isActive = item.exact
-              ? pathname === item.href
-              : pathname.startsWith(item.href);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setSidebarOpen(false)}
-                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-extrabold transition-all ${
-                  isActive
-                    ? "bg-[#F59E0B] text-slate-950 shadow-sm"
-                    : "text-blue-100 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+        <nav className="flex-1 space-y-5 px-3 py-4 overflow-y-auto">
+          {superAdminNavGroups.map((group) => (
+            <div key={group.title} className="space-y-1">
+              <p className="px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-blue-200/60 mb-1.5">
+                {group.title}
+              </p>
+              {group.items.map((item) => {
+                const isActive = item.exact
+                  ? pathname === item.href
+                  : pathname.startsWith(item.href);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setSidebarOpen(false)}
+                    className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-extrabold transition-all ${
+                      isActive
+                        ? "bg-[#F59E0B] text-slate-950 shadow-sm"
+                        : "text-blue-100/90 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="border-t border-white/10 p-4 space-y-2.5">

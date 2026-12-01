@@ -21,7 +21,7 @@ import { ScrollReveal } from "@/components/ui/academy-primitives";
  */
 export function HeroSection() {
   return (
-    <section className="relative overflow-hidden bg-[#F7F9FD] ivory-dot-grid pt-32 pb-20 sm:pt-36 sm:pb-28 lg:pt-40 lg:pb-32">
+    <section className="relative overflow-hidden bg-[#F7F9FD] ivory-dot-grid pt-28 pb-16 sm:pt-32 sm:pb-24 lg:pt-36 lg:pb-24">
       {/* Soft Radial Blue & Gold Ambient Glow */}
       <div
         aria-hidden="true"

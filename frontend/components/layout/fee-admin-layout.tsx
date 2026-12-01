@@ -218,32 +218,32 @@ export function FeeAdminLayout({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {/* Fee Admin Sidebar (Strictly 4 items) */}
+      {/* Fee Admin Sidebar (Distinct Deep Teal / Emerald Slate Theme) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-68 flex-col bg-slate-900 text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-68 flex-col bg-gradient-to-b from-[#042F2E] via-[#0A3D3B] to-[#0D4F4C] text-white transition-transform duration-200 lg:static lg:translate-x-0 shadow-xl ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-16 items-center justify-between px-4 border-b border-white/10">
+        <div className="flex h-16 items-center justify-between px-4 border-b border-teal-200/15">
           <Link href="/fee-admin" className="flex items-center gap-2.5">
             <img
               src="/brightway-logo.png"
               alt="Brightway Computer Education"
-              className="h-9 w-auto rounded bg-white p-0.5 object-contain"
+              className="h-9 w-auto rounded-lg bg-white p-0.5 object-contain shadow-xs"
             />
             <div className="flex flex-col">
               <span className="font-display text-xs font-extrabold tracking-tight text-white leading-none">
                 BRIGHTWAY
               </span>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-[#FBBF24] mt-0.5">
-                Fee Admin Portal
+              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-300 mt-0.5">
+                Fee Admin Desk
               </span>
             </div>
           </Link>
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden rounded-lg p-1 text-slate-300 hover:text-white"
+            className="lg:hidden rounded-lg p-1 text-teal-200 hover:text-white"
             aria-label="Close sidebar"
           >
             <X className="h-5 w-5" />
@@ -251,44 +251,76 @@ export function FeeAdminLayout({ children }: { children: ReactNode }) {
         </div>
 
         <div className="px-4 pt-4 pb-1">
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 border border-amber-400/30 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#FBBF24]">
-            <KeyRound className="h-3 w-3" />
-            Fee Collection Workspace
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-400/15 border border-emerald-300/30 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-200">
+            <KeyRound className="h-3 w-3 text-emerald-300" />
+            Billing &amp; Collection Desk
           </span>
         </div>
 
-        <nav className="flex-1 space-y-1.5 px-3 py-3 overflow-y-auto">
-          {feeAdminNavItems.map((item) => {
-            const isActive = item.exact
-              ? pathname === item.href
-              : pathname.startsWith(item.href);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setSidebarOpen(false)}
-                className={`flex items-center gap-3 rounded-xl px-3.5 py-3 text-xs font-extrabold transition-all ${
-                  isActive
-                    ? "bg-[#F59E0B] text-slate-950 shadow-sm"
-                    : "text-slate-200 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+        <nav className="flex-1 space-y-5 px-3 py-4 overflow-y-auto">
+          <div className="space-y-1">
+            <p className="px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-teal-200/60 mb-1.5">
+              Workspace
+            </p>
+            {feeAdminNavItems.slice(0, 3).map((item) => {
+              const isActive = item.exact
+                ? pathname === item.href
+                : pathname.startsWith(item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setSidebarOpen(false)}
+                  className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-extrabold transition-all ${
+                    isActive
+                      ? "bg-[#10B981] text-[#042F2E] shadow-sm"
+                      : "text-teal-50/85 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="space-y-1">
+            <p className="px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-teal-200/60 mb-1.5">
+              Account
+            </p>
+            {feeAdminNavItems.slice(3).map((item) => {
+              const isActive = item.exact
+                ? pathname === item.href
+                : pathname.startsWith(item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setSidebarOpen(false)}
+                  className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-extrabold transition-all ${
+                    isActive
+                      ? "bg-[#10B981] text-[#042F2E] shadow-sm"
+                      : "text-teal-50/85 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
         </nav>
 
-        <div className="border-t border-white/10 p-4 space-y-2.5">
-          <div className="flex items-center gap-2.5 rounded-xl bg-white/10 px-3 py-2.5">
-            <ShieldCheck className="h-4 w-4 text-[#FBBF24] shrink-0" />
+        <div className="border-t border-teal-200/15 p-4 space-y-2.5 bg-black/15">
+          <div className="flex items-center gap-2.5 rounded-xl bg-white/10 border border-white/10 px-3 py-2.5">
+            <ShieldCheck className="h-4 w-4 text-emerald-300 shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-extrabold text-white">
                 {user.display_name || "Fee Admin"}
               </p>
-              <p className="truncate text-[10px] font-mono text-[#FBBF24]">
+              <p className="truncate text-[10px] font-mono text-emerald-300">
                 ID: {adminIdCode} • {roleLabel}
               </p>
             </div>
@@ -300,13 +332,13 @@ export function FeeAdminLayout({ children }: { children: ReactNode }) {
               onClick={() => setShowPwdModal(true)}
               className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 px-2.5 py-2 text-[11px] font-bold text-white transition-colors cursor-pointer"
             >
-              <KeyRound className="h-3.5 w-3.5 text-[#FBBF24]" />
+              <KeyRound className="h-3.5 w-3.5 text-emerald-300" />
               <span>Password</span>
             </button>
             <button
               type="button"
               onClick={logout}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 hover:bg-red-500/90 px-2.5 py-2 text-[11px] font-bold text-white transition-colors cursor-pointer"
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 hover:bg-rose-500/90 px-2.5 py-2 text-[11px] font-bold text-white transition-colors cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>Sign Out</span>
@@ -316,13 +348,13 @@ export function FeeAdminLayout({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col min-w-0">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">
+      <div className="flex flex-1 flex-col min-w-0 bg-[#F4FBF9]">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-teal-900/10 bg-white/95 backdrop-blur-md px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+              className="rounded-lg p-2 text-teal-800 hover:bg-teal-50 lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
@@ -330,15 +362,15 @@ export function FeeAdminLayout({ children }: { children: ReactNode }) {
             <div>
               <h1 className="font-display text-sm sm:text-base font-extrabold text-slate-900">
                 BRIGHTWAY COMPUTER EDUCATION —{" "}
-                <span className="text-[#1E3A8A]">
-                  Fee Admin Workspace ({user.display_name} • {adminIdCode})
+                <span className="text-[#0F766E]">
+                  Fee Admin Desk ({user.display_name} • {adminIdCode})
                 </span>
               </h1>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-extrabold text-amber-900">
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200 px-3 py-1 text-xs font-extrabold text-teal-900">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               {user.display_name} ({adminIdCode} • {roleLabel})
             </span>

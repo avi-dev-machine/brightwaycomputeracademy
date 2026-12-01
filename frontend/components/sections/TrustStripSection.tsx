@@ -23,6 +23,14 @@ export function TrustStripSection() {
         </div>
 
         <div className="relative flex-1 overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-white to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-white to-transparent"
+          />
           <div className="animate-marquee-slow items-center gap-10">
             {doubled.map((item, idx) => (
               <div
