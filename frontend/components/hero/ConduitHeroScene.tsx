@@ -6,10 +6,10 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const COS30 = Math.cos(Math.PI / 6); // 0.8660254
 const SIN30 = 0.5;
 
-// World-to-screen isometric projection constants (viewBox 0 0 1000 800)
-const SCALE = 28.5;
-const ORIGIN_X = 485;
-const ORIGIN_Y = 475;
+// World-to-screen true isometric projection constants (viewBox 0 0 1000 800)
+const SCALE = 27.5;
+const ORIGIN_X = 465;
+const ORIGIN_Y = 485;
 
 type Vec3 = [number, number, number];
 type Pt2 = [number, number];
@@ -71,26 +71,9 @@ function boxFaces(
   const p011 = iso(x0, y1, z1);
 
   return {
-    // Faces visible from (+x, +y, +z)
     top: [p001, p101, p111, p011] as Pt2[],
-    right: [p100, p110, p111, p101] as Pt2[], // +x face (faces lower-right)
-    left: [p010, p110, p111, p011] as Pt2[], // +y face (faces lower-left)
-    // Silhouette / tone edge lists
-    hiEdges: [
-      [p001, p101],
-      [p001, p011],
-      [p110, p111],
-    ] as [Pt2, Pt2][],
-    edgeEdges: [
-      [p100, p101],
-      [p010, p011],
-      [p100, p110],
-      [p010, p110],
-    ] as [Pt2, Pt2][],
-    midEdges: [
-      [p101, p111],
-      [p011, p111],
-    ] as [Pt2, Pt2][],
+    right: [p100, p110, p111, p101] as Pt2[],
+    left: [p010, p110, p111, p011] as Pt2[],
     p000,
     p111,
   };
@@ -108,21 +91,13 @@ interface KeyDef {
   cx: number;
   cy: number;
   screenCenter: Pt2;
-  // Spring state
   depth: number;
   vel: number;
   flash: number;
-  // DOM elements
   topEl: SVGPathElement;
   leftEl: SVGPathElement;
   rightEl: SVGPathElement;
   signalEl: SVGPathElement;
-}
-
-interface Pulse {
-  startTime: number;
-  el: SVGPathElement;
-  arrived: boolean;
 }
 
 export interface ConduitOptions {
@@ -139,18 +114,19 @@ export interface ConduitHandle {
 }
 
 const DEFAULT_LABEL =
-  "A keyboard whose keystrokes run along a line into a turning geometric form.";
+  "Isometric Brightway computer workstation with interactive keyboard, mouse, CPU tower, and animated Brightway display.";
 
-// Practised 10-key phrase (calm, intentional rhythm across the board)
-const PRACTISED_PHRASE = [16, 20, 31, 24, 38, 18, 27, 45, 22, 56];
+// Practised key sequence synced with typing "BRIGHTWAY"
+const TYPING_KEYS = [18, 17, 21, 19, 20, 16, 15, 14, 22];
+const BRAND_WORD = "BRIGHTWAY";
 
 const OCT_VERTS: Vec3[] = [
-  [0, 0, 1.38], // 0: top
-  [1.08, 0, 0], // 1: +u
-  [0, 1.08, 0], // 2: +v
-  [-1.08, 0, 0], // 3: -u
-  [0, -1.08, 0], // 4: -v
-  [0, 0, -1.38], // 5: bottom
+  [0, 0, 0.92],
+  [0.74, 0, 0],
+  [0, 0.74, 0],
+  [-0.74, 0, 0],
+  [0, -0.74, 0],
+  [0, 0, -0.92],
 ];
 
 const OCT_FACES: [number, number, number][] = [
@@ -187,7 +163,6 @@ export function conduit(
   wrapper.setAttribute("role", "group");
   wrapper.setAttribute("aria-label", opts.label);
 
-  // Scoped Hairline CSS custom properties
   const styleEl = document.createElement("style");
   styleEl.textContent = `
     .conduit-root {
@@ -253,7 +228,7 @@ export function conduit(
     id: gradId,
     cx: "50%",
     cy: "54%",
-    r: "46%",
+    r: "47%",
   });
   radGrad.appendChild(
     svgEl("stop", { offset: "0%", "stop-color": "#ffffff", "stop-opacity": "1" })
@@ -282,7 +257,7 @@ export function conduit(
   svg.appendChild(defs);
 
   // =========================================================================
-  // 1. GROUND: 24 x 24 Isometric Drafting Grid + 3 subtle dimension ticks
+  // 1. GROUND: 24 x 24 Isometric Drafting Grid + Architect's Dimension Ticks
   // =========================================================================
   const gridGroup = svgEl("g", { mask: `url(#${maskId})` });
   let gridD = "";
@@ -292,15 +267,15 @@ export function conduit(
     gridD += lineSeg(iso(i, gridMin, 0), iso(i, gridMax, 0));
     gridD += lineSeg(iso(gridMin, i, 0), iso(gridMax, i, 0));
   }
-  const gridPath = svgEl("path", {
-    d: gridD,
-    fill: "none",
-    stroke: "var(--hairline-lo)",
-    "stroke-width": "0.85",
-  });
-  gridGroup.appendChild(gridPath);
+  gridGroup.appendChild(
+    svgEl("path", {
+      d: gridD,
+      fill: "none",
+      stroke: "var(--hairline-lo)",
+      "stroke-width": "0.85",
+    })
+  );
 
-  // Architect's tiny dimension ticks at grid perimeter
   let ticksD = "";
   ticksD += lineSeg(iso(-10, 11.4, 0), iso(-10, 12.1, 0));
   ticksD += lineSeg(iso(8, 11.4, 0), iso(8, 12.1, 0));
@@ -316,24 +291,50 @@ export function conduit(
   svg.appendChild(gridGroup);
 
   // =========================================================================
-  // 2. TOWER (Right, behind monitor): Prism 3 x 3 x 11 + 3 slits + breathing ring
+  // 2. WORKSTATION CPU TOWER (Right): Refined Proportions + Intake Grille + Ports + Power Ring
   // =========================================================================
   const towerGroup = svgEl("g");
   const tx0 = 5.4;
-  const tx1 = 8.4;
-  const ty0 = -9.6;
-  const ty1 = -6.6;
-  const tz0 = 0;
-  const tz1 = 11.0;
+  const tx1 = 8.9; // 3.5 width
+  const ty0 = -9.8;
+  const ty1 = -5.4; // 4.4 depth
+  const tz0 = 0.25; // lifted on crisp rubber feet
+  const tz1 = 9.4;
+
+  // Rubber chassis feet (drawn first in painter's order)
+  for (const [fx, fy] of [
+    [tx0 + 0.2, ty1 - 0.7],
+    [tx1 - 0.7, ty1 - 0.7],
+    [tx1 - 0.7, ty0 + 0.2],
+  ]) {
+    const foot = boxFaces(fx, fy, 0, fx + 0.5, fy + 0.5, tz0);
+    towerGroup.appendChild(
+      svgEl("path", {
+        d: polyPath(foot.left),
+        fill: "var(--hairline-plate)",
+        stroke: "var(--hairline-mid)",
+        "stroke-width": "0.8",
+      })
+    );
+    towerGroup.appendChild(
+      svgEl("path", {
+        d: polyPath(foot.right),
+        fill: "var(--hairline-plate)",
+        stroke: "var(--hairline-mid)",
+        "stroke-width": "0.8",
+      })
+    );
+  }
+
   const tBox = boxFaces(tx0, ty0, tz0, tx1, ty1, tz1);
 
-  // Plate-filled faces (occlude grid behind)
+  // Front face (+y), Side face (+x), Top face (+z)
   towerGroup.appendChild(
     svgEl("path", {
       d: polyPath(tBox.left),
       fill: "var(--hairline-plate)",
       stroke: "var(--hairline-edge)",
-      "stroke-width": "0.9",
+      "stroke-width": "0.95",
     })
   );
   towerGroup.appendChild(
@@ -341,7 +342,7 @@ export function conduit(
       d: polyPath(tBox.right),
       fill: "var(--hairline-plate)",
       stroke: "var(--hairline-edge)",
-      "stroke-width": "0.9",
+      "stroke-width": "0.95",
     })
   );
   towerGroup.appendChild(
@@ -349,42 +350,85 @@ export function conduit(
       d: polyPath(tBox.top),
       fill: "var(--hairline-plate)",
       stroke: "var(--hairline-hi)",
-      "stroke-width": "0.95",
+      "stroke-width": "1.0",
     })
   );
 
-  // Nearest vertical edge in hi
+  // Nearest vertical spine edge in hi
   towerGroup.appendChild(
     svgEl("path", {
       d: lineSeg(iso(tx1, ty1, tz0), iso(tx1, ty1, tz1)),
       fill: "none",
       stroke: "var(--hairline-hi)",
-      "stroke-width": "0.95",
+      "stroke-width": "1.0",
     })
   );
 
-  // 3 vertical hairline slits near top of front-facing (+y) face in mid
-  let slitsD = "";
-  for (const frac of [0.28, 0.5, 0.72]) {
-    const sx = tx0 + (tx1 - tx0) * frac;
-    slitsD += lineSeg(iso(sx, ty1, tz1 - 2.35), iso(sx, ty1, tz1 - 0.75));
-  }
+  // Front bezel inner architectural frame (+y face)
+  const bezelInset = 0.28;
   towerGroup.appendChild(
     svgEl("path", {
-      d: slitsD,
+      d: polyPath([
+        iso(tx0 + bezelInset, ty1, tz0 + 0.35),
+        iso(tx1 - bezelInset, ty1, tz0 + 0.35),
+        iso(tx1 - bezelInset, ty1, tz1 - 0.35),
+        iso(tx0 + bezelInset, ty1, tz1 - 0.35),
+      ]),
+      fill: "none",
+      stroke: "var(--hairline-lo)",
+      "stroke-width": "0.8",
+    })
+  );
+
+  // Upper drive bay & I/O divider lines on front face
+  let cpuDetailsD = "";
+  cpuDetailsD += lineSeg(
+    iso(tx0 + bezelInset, ty1, tz1 - 1.55),
+    iso(tx1 - bezelInset, ty1, tz1 - 1.55)
+  );
+  cpuDetailsD += lineSeg(
+    iso(tx0 + bezelInset, ty1, tz1 - 2.65),
+    iso(tx1 - bezelInset, ty1, tz1 - 2.65)
+  );
+  // Two crisp USB-C / USB-A micro ports
+  cpuDetailsD += lineSeg(iso(tx0 + 0.75, ty1, tz1 - 2.1), iso(tx0 + 1.15, ty1, tz1 - 2.1));
+  cpuDetailsD += lineSeg(iso(tx0 + 1.45, ty1, tz1 - 2.1), iso(tx0 + 1.85, ty1, tz1 - 2.1));
+
+  // Lower vertical intake ventilation grille (6 crisp hairline slats)
+  for (let s = 0; s < 6; s += 1) {
+    const frac = 0.18 + (s / 5) * 0.64;
+    const sx = tx0 + (tx1 - tx0) * frac;
+    cpuDetailsD += lineSeg(iso(sx, ty1, tz0 + 0.85), iso(sx, ty1, tz0 + 3.55));
+  }
+
+  // Side panel architectural window seam + subtle top exhaust louvers (+x face)
+  cpuDetailsD += polyPath([
+    iso(tx1, ty0 + 0.55, tz0 + 0.85),
+    iso(tx1, ty1 - 0.55, tz0 + 0.85),
+    iso(tx1, ty1 - 0.55, tz1 - 0.85),
+    iso(tx1, ty0 + 0.55, tz1 - 0.85),
+  ]);
+  for (let v = 0; v < 4; v += 1) {
+    const vy = ty0 + 0.9 + v * 0.85;
+    cpuDetailsD += lineSeg(iso(tx0 + 0.6, vy, tz1), iso(tx1 - 0.6, vy, tz1));
+  }
+
+  towerGroup.appendChild(
+    svgEl("path", {
+      d: cpuDetailsD,
       fill: "none",
       stroke: "var(--hairline-mid)",
       "stroke-width": "0.85",
     })
   );
 
-  // Breathing cobalt ring at mid-height on front-facing (+y) face
+  // Calm breathing cobalt power ring at upper-mid front panel
   const ringCenterX = (tx0 + tx1) / 2;
-  const ringCenterZ = 5.4;
-  const ringRadius = 0.62;
+  const ringCenterZ = 5.45;
+  const ringRadius = 0.44;
   const buildTowerRingD = (scaleMul: number) => {
     const pts: Pt2[] = [];
-    const steps = 28;
+    const steps = 24;
     for (let i = 0; i < steps; i += 1) {
       const a = (i / steps) * Math.PI * 2;
       const rx = ringCenterX + Math.cos(a) * ringRadius * scaleMul;
@@ -397,52 +441,30 @@ export function conduit(
     d: buildTowerRingD(1),
     fill: "none",
     stroke: "var(--conduit-signal)",
-    "stroke-width": "1.1",
-    opacity: "0.45",
+    "stroke-width": "1.15",
+    opacity: "0.5",
   });
   towerGroup.appendChild(towerRingEl);
+
+  // Tiny cobalt status LED beside ports
+  const ledPt = iso(tx1 - 0.85, ty1, tz1 - 2.1);
+  const cpuLedEl = svgEl("circle", {
+    cx: fmt(ledPt[0]),
+    cy: fmt(ledPt[1]),
+    r: "2.1",
+    fill: "var(--conduit-signal)",
+    opacity: "0.65",
+  });
+  towerGroup.appendChild(cpuLedEl);
   svg.appendChild(towerGroup);
 
   // =========================================================================
-  // 3. CONDUIT LINE (Ground -> Monitor Stand Rear Edge -> Screen)
-  // =========================================================================
-  const conduitGroup = svgEl("g");
-  const kbRearCenter: Vec3 = [-1.4, -0.3, 0.02];
-  const turnPt: Vec3 = [-1.4, -4.6, 0.02];
-  const standBaseRear: Vec3 = [-1.4, -6.2, 0.02];
-  const standTopRear: Vec3 = [-1.4, -6.2, 2.75];
-
-  const conduitPts: Pt2[] = [
-    iso(...kbRearCenter),
-    iso(...turnPt),
-    iso(...standBaseRear),
-    iso(...standTopRear),
-  ];
-  const conduitD = conduitPts
-    .map((pt, i) => `${i === 0 ? "M" : "L"}${fmt(pt[0])} ${fmt(pt[1])}`)
-    .join("");
-
-  const conduitBaseEl = svgEl("path", {
-    d: conduitD,
-    fill: "none",
-    stroke: "var(--conduit-signal)",
-    "stroke-width": "0.85",
-    opacity: "0.32",
-    pathLength: "1",
-  });
-  conduitGroup.appendChild(conduitBaseEl);
-
-  const pulseLayer = svgEl("g");
-  conduitGroup.appendChild(pulseLayer);
-  svg.appendChild(conduitGroup);
-
-  // =========================================================================
-  // 4. DISPLAY / MONITOR (Centre-Back): Minimal L-Stand + 10 x 6.2 x 0.25 Slab
+  // 3. DISPLAY / MONITOR (Centre-Back): L-Stand + 10.6 x 6.4 x 0.28 Slab + "BRIGHTWAY" Screen
   // =========================================================================
   const displayGroup = svgEl("g");
 
-  // 4a. Stand base plate
-  const sb = boxFaces(-3.3, -6.7, 0, 0.5, -4.9, 0.22);
+  // Stand base plate
+  const sb = boxFaces(-3.6, -6.9, 0, 0.4, -5.0, 0.22);
   displayGroup.appendChild(
     svgEl("path", {
       d: polyPath(sb.left),
@@ -468,8 +490,8 @@ export function conduit(
     })
   );
 
-  // 4b. Stand vertical stem
-  const stem = boxFaces(-1.85, -6.2, 0.22, -0.95, -5.65, 2.8);
+  // Stand stem
+  const stem = boxFaces(-2.05, -6.35, 0.22, -1.15, -5.75, 2.8);
   displayGroup.appendChild(
     svgEl("path", {
       d: polyPath(stem.left),
@@ -487,21 +509,20 @@ export function conduit(
     })
   );
 
-  // 4c. Screen slab (10 wide along x, 6.2 tall along z, 0.25 deep along y, subtle 5° rear tilt)
-  const mx0 = -6.4;
-  const mx1 = 3.6;
-  const myFront = -5.15;
+  // Monitor screen slab
+  const mx0 = -6.9;
+  const mx1 = 3.7;
+  const myFront = -5.25;
   const mDepth = 0.28;
-  const mz0 = 2.45;
-  const mz1 = 8.65;
-  const tiltShift = -0.35; // subtle backward tilt at top edge
+  const mz0 = 2.4;
+  const mz1 = 8.8;
+  const tiltShift = -0.35;
 
   const screenPt = (x: number, yOff: number, z: number): Pt2 => {
     const t = (z - mz0) / (mz1 - mz0);
     return iso(x, myFront + yOff + t * tiltShift, z);
   };
 
-  // Back/side/top slab faces
   const fBL = screenPt(mx0, 0, mz0);
   const fBR = screenPt(mx1, 0, mz0);
   const fTR = screenPt(mx1, 0, mz1);
@@ -510,16 +531,14 @@ export function conduit(
   const bTR = screenPt(mx1, -mDepth, mz1);
   const bTL = screenPt(mx0, -mDepth, mz1);
 
-  // Right thickness edge
   displayGroup.appendChild(
     svgEl("path", {
       d: polyPath([fBR, bBR, bTR, fTR]),
       fill: "var(--hairline-plate)",
       stroke: "var(--hairline-edge)",
-      "stroke-width": "0.9",
+      "stroke-width": "0.95",
     })
   );
-  // Top thickness edge
   displayGroup.appendChild(
     svgEl("path", {
       d: polyPath([fTL, fTR, bTR, bTL]),
@@ -528,25 +547,49 @@ export function conduit(
       "stroke-width": "0.95",
     })
   );
-  // Front display plate (no bezel — screen IS the face)
   displayGroup.appendChild(
     svgEl("path", {
       d: polyPath([fBL, fBR, fTR, fTL]),
       fill: "var(--hairline-plate)",
       stroke: "var(--hairline-hi)",
-      "stroke-width": "1.0",
+      "stroke-width": "1.05",
     })
   );
 
-  // Compass ring on the screen plane (radius 2.05)
+  // Subtle inner hairline display frame
+  const inPadX = 0.32;
+  const inPadZ = 0.32;
+  displayGroup.appendChild(
+    svgEl("path", {
+      d: polyPath([
+        screenPt(mx0 + inPadX, 0.01, mz0 + inPadZ),
+        screenPt(mx1 - inPadX, 0.01, mz0 + inPadZ),
+        screenPt(mx1 - inPadX, 0.01, mz1 - inPadZ),
+        screenPt(mx0 + inPadX, 0.01, mz1 - inPadZ),
+      ]),
+      fill: "none",
+      stroke: "var(--hairline-lo)",
+      "stroke-width": "0.8",
+    })
+  );
+
+  // Screen Center & Isometric Affine Matrix for flush "BRIGHTWAY" typography
   const mCx = (mx0 + mx1) / 2;
   const mCz = (mz0 + mz1) / 2;
-  const compassRadius = 2.05;
+
+  // Compact rotating octahedron emblem positioned gracefully in upper half of screen
+  const octCx = mCx;
+  const octCz = mCz + 1.25;
+  const compassRadius = 1.22;
   const compassPts: Pt2[] = [];
-  for (let i = 0; i < 48; i += 1) {
-    const a = (i / 48) * Math.PI * 2;
+  for (let i = 0; i < 40; i += 1) {
+    const a = (i / 40) * Math.PI * 2;
     compassPts.push(
-      screenPt(mCx + Math.cos(a) * compassRadius, 0.02, mCz + Math.sin(a) * compassRadius)
+      screenPt(
+        octCx + Math.cos(a) * compassRadius,
+        0.02,
+        octCz + Math.sin(a) * compassRadius
+      )
     );
   }
   displayGroup.appendChild(
@@ -554,11 +597,10 @@ export function conduit(
       d: polyPath(compassPts),
       fill: "none",
       stroke: "var(--hairline-lo)",
-      "stroke-width": "0.85",
+      "stroke-width": "0.8",
     })
   );
 
-  // Compass ring cobalt arrival arc
   const ringArcEl = svgEl("path", {
     d: "",
     fill: "none",
@@ -568,7 +610,6 @@ export function conduit(
   });
   displayGroup.appendChild(ringArcEl);
 
-  // Rotating plate-filled octahedron (8 faces sorted back-to-front per frame)
   const octGroup = svgEl("g");
   const octFaceEls: SVGPathElement[] = [];
   for (let i = 0; i < OCT_FACES.length; i += 1) {
@@ -576,22 +617,82 @@ export function conduit(
       d: "",
       fill: "var(--hairline-plate)",
       stroke: "var(--hairline-hi)",
-      "stroke-width": "0.95",
+      "stroke-width": "0.9",
     });
     octGroup.appendChild(fEl);
     octFaceEls.push(fEl);
   }
   displayGroup.appendChild(octGroup);
+
+  // Compute exact 2D affine matrix mapping screen-local (u, v) -> SVG (X, Y)
+  // u = +1 unit right along screen x; v = +1 unit down along screen -z
+  const pOrigin = screenPt(mCx, 0.03, mCz - 0.95);
+  const pRight = screenPt(mCx + 1, 0.03, mCz - 0.95);
+  const pDown = screenPt(mCx, 0.03, mCz - 1.95);
+  const ux = (pRight[0] - pOrigin[0]) / SCALE;
+  const uy = (pRight[1] - pOrigin[1]) / SCALE;
+  const vx = (pDown[0] - pOrigin[0]) / SCALE;
+  const vy = (pDown[1] - pOrigin[1]) / SCALE;
+
+  const screenTextGroup = svgEl("g", {
+    transform: `matrix(${ux.toFixed(5)} ${uy.toFixed(5)} ${vx.toFixed(5)} ${vy.toFixed(5)} ${fmt(pOrigin[0])} ${fmt(pOrigin[1])})`,
+  });
+
+  // Animated "BRIGHTWAY" headline text flush on screen
+  const brandTextEl = svgEl("text", {
+    x: "0",
+    y: "0",
+    "text-anchor": "middle",
+    fill: "var(--hairline-hi)",
+    "font-family": "var(--font-cormorant), Georgia, serif",
+    "font-size": "34",
+    "font-weight": "700",
+    "letter-spacing": "4.2",
+  });
+  brandTextEl.textContent = BRAND_WORD;
+  screenTextGroup.appendChild(brandTextEl);
+
+  // Animated cobalt underline rule beneath BRIGHTWAY
+  const underlineEl = svgEl("line", {
+    x1: "-86",
+    y1: "11",
+    x2: "86",
+    y2: "11",
+    stroke: "var(--conduit-signal)",
+    "stroke-width": "1.6",
+    pathLength: "1",
+    "stroke-dasharray": "1",
+    "stroke-dashoffset": "0",
+    opacity: "0.9",
+  });
+  screenTextGroup.appendChild(underlineEl);
+
+  // Subtle academy subtitle below rule
+  const subTextEl = svgEl("text", {
+    x: "0",
+    y: "28",
+    "text-anchor": "middle",
+    fill: "var(--hairline-mid)",
+    "font-family": "var(--font-jetbrains-mono), monospace",
+    "font-size": "9.2",
+    "font-weight": "600",
+    "letter-spacing": "3.4",
+    opacity: "0.85",
+  });
+  subTextEl.textContent = "COMPUTER ACADEMY";
+  screenTextGroup.appendChild(subTextEl);
+
+  displayGroup.appendChild(screenTextGroup);
   svg.appendChild(displayGroup);
 
   // =========================================================================
-  // 5. KEYBOARD (Foreground, Centre-Left): 15 x 5 x 0.5 Slab + 14 x 4 Keycaps + Spacebar
+  // 4. KEYBOARD (Foreground, Centre-Left): 15 x 5 x 0.5 Slab + 14 x 4 Keycaps + Spacebar
   // =========================================================================
   const kbGroup = svgEl("g");
-  const kx0 = -8.6;
-  const kx1 = 6.4;
-  const ky0 = -0.3;
-  const ky1 = 4.7;
+  const kx0 = -9.1;
+  const kx1 = 5.9;
+  const ky0 = -0.2;
+  const ky1 = 4.8;
   const kz0 = 0;
   const kz1 = 0.52;
   const kbBox = boxFaces(kx0, ky0, kz0, kx1, ky1, kz1);
@@ -621,7 +722,6 @@ export function conduit(
     })
   );
 
-  // Build keys in strict back-to-front painter's order (row 0..3 -> y increases, col 0..13 -> x increases)
   const keys: KeyDef[] = [];
   const keyLayer = svgEl("g");
   const keyMarginX = 0.55;
@@ -631,16 +731,11 @@ export function conduit(
   const keyHeight = 0.26;
   let keyIdCounter = 0;
 
-  // 4 rows: rows 0..2 have 14 keys; row 3 has left keys (0..3), long spacebar (4..9), right keys (10..13)
   for (let row = 0; row < 4; row += 1) {
-    // Subtle rear rise for tactile ergonomics
     const rowRise = (3 - row) * 0.035;
     let col = 0;
     while (col < 14) {
-      let span = 1;
-      if (row === 3 && col === 4) {
-        span = 6; // Spacebar
-      }
+      const span = row === 3 && col === 4 ? 6 : 1;
       const x0 = kx0 + keyMarginX + col * keyPitch;
       const x1 = x0 + span * keyPitch - (keyPitch - keySize);
       const y0 = ky0 + keyMarginY + row * keyPitch;
@@ -719,45 +814,144 @@ export function conduit(
     k.signalEl.setAttribute("opacity", k.flash > 0.01 ? k.flash.toFixed(2) : "0");
   };
 
-  // Initial static frame render
   for (const k of keys) renderKey(k);
 
   // =========================================================================
-  // 6. MOTION, PULSES, OCTAHEDRON & INTERACTION
+  // 5. ISOMETRIC MOUSE (Foreground, Right of Keyboard) on Subtle Hairline Pad
+  // =========================================================================
+  const mouseGroup = svgEl("g");
+  // Hairline mouse pad outline
+  mouseGroup.appendChild(
+    svgEl("path", {
+      d: polyPath([
+        iso(6.65, 0.2, 0.01),
+        iso(10.1, 0.2, 0.01),
+        iso(10.1, 4.45, 0.01),
+        iso(6.65, 4.45, 0.01),
+      ]),
+      fill: "var(--hairline-plate)",
+      stroke: "var(--hairline-lo)",
+      "stroke-width": "0.85",
+    })
+  );
+
+  const mxA = 7.45;
+  const mxB = 9.15; // 1.7 wide
+  const myA = 1.05;
+  const myB = 3.65; // 2.6 long
+  const mzBase = 0.02;
+  const mzTop = 0.62;
+  const mouseScreenCenter = iso((mxA + mxB) / 2, (myA + myB) / 2, mzTop);
+
+  const mBox = boxFaces(mxA, myA, mzBase, mxB, myB, mzTop);
+  mouseGroup.appendChild(
+    svgEl("path", {
+      d: polyPath(mBox.left),
+      fill: "var(--hairline-plate)",
+      stroke: "var(--hairline-edge)",
+      "stroke-width": "0.95",
+    })
+  );
+  mouseGroup.appendChild(
+    svgEl("path", {
+      d: polyPath(mBox.right),
+      fill: "var(--hairline-plate)",
+      stroke: "var(--hairline-edge)",
+      "stroke-width": "0.95",
+    })
+  );
+  mouseGroup.appendChild(
+    svgEl("path", {
+      d: polyPath(mBox.top),
+      fill: "var(--hairline-plate)",
+      stroke: "var(--hairline-hi)",
+      "stroke-width": "0.95",
+    })
+  );
+
+  // Left/Right button seam + horizontal split + scroll wheel ridge
+  const mMidX = (mxA + mxB) / 2;
+  const mSplitY = myA + 1.05;
+  let mouseSeamsD = "";
+  mouseSeamsD += lineSeg(iso(mxA, mSplitY, mzTop), iso(mxB, mSplitY, mzTop));
+  mouseSeamsD += lineSeg(iso(mMidX, myA, mzTop), iso(mMidX, mSplitY, mzTop));
+  mouseGroup.appendChild(
+    svgEl("path", {
+      d: mouseSeamsD,
+      fill: "none",
+      stroke: "var(--hairline-mid)",
+      "stroke-width": "0.85",
+    })
+  );
+
+  // Subtle cobalt scroll wheel indicator
+  const wheelEl = svgEl("path", {
+    d: lineSeg(iso(mMidX, myA + 0.32, mzTop + 0.03), iso(mMidX, myA + 0.72, mzTop + 0.03)),
+    fill: "none",
+    stroke: "var(--conduit-signal)",
+    "stroke-width": "1.6",
+    opacity: "0.75",
+  });
+  mouseGroup.appendChild(wheelEl);
+
+  // Interactive left-button cobalt highlight on mouse click/hover
+  const mouseSignalEl = svgEl("path", {
+    d: polyPath([
+      iso(mxA, myA, mzTop),
+      iso(mMidX, myA, mzTop),
+      iso(mMidX, mSplitY, mzTop),
+      iso(mxA, mSplitY, mzTop),
+    ]),
+    fill: "none",
+    stroke: "var(--conduit-signal)",
+    "stroke-width": "1.25",
+    opacity: "0",
+  });
+  mouseGroup.appendChild(mouseSignalEl);
+  svg.appendChild(mouseGroup);
+
+  // =========================================================================
+  // 6. MOTION, "BRIGHTWAY" TYPING ANIMATION, OCTAHEDRON & INTERACTION
   // =========================================================================
   const reducedMotion =
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  const pulses: Pulse[] = [];
   let octAngle = 0.45;
-  let octFlash = 0; // 0..1 intensity when sparks arrive
-  let octWaveProgress = 1; // 0 -> 1 bottom-to-top sweep
+  let octFlash = 0;
+  let octWaveProgress = 1;
   let ringArcProgress = 1;
+  let mouseFlash = 0;
+
+  // Screen text typing state ("BRIGHTWAY")
+  let typedCount = reducedMotion ? BRAND_WORD.length : 0;
+  let holdUntil = 0;
+  let lastTypeTime = 0;
 
   let pointerActive = false;
   let hoveredKeyId: number | null = null;
   let focusedKeyId: number | null = null;
-  let phraseIndex = 0;
-  let lastAutoKeyTime = 0;
   let isVisible = true;
   let rafId = 0;
   let lastFrameTime = performance.now();
   const startTime = lastFrameTime;
 
-  const spawnPulse = (now: number) => {
-    const pEl = svgEl("path", {
-      d: conduitD,
-      fill: "none",
-      stroke: "var(--conduit-signal)",
-      "stroke-width": "1.6",
-      pathLength: "1",
-      "stroke-dasharray": "0.08 1.2",
-      "stroke-dashoffset": "0.08",
-      opacity: "0.95",
-    });
-    pulseLayer.appendChild(pEl);
-    pulses.push({ startTime: now, el: pEl, arrived: false });
+  const triggerScreenPulse = () => {
+    octFlash = Math.min(1, octFlash + 0.85);
+    octWaveProgress = 0;
+    ringArcProgress = 0;
+  };
+
+  const advanceBrandTyping = (now: number) => {
+    if (typedCount < BRAND_WORD.length) {
+      typedCount += 1;
+      if (typedCount === BRAND_WORD.length) {
+        holdUntil = now + 2800;
+      }
+    } else if (now >= holdUntil) {
+      typedCount = 1;
+    }
+    triggerScreenPulse();
   };
 
   const triggerKey = (keyIdx: number, now: number) => {
@@ -765,7 +959,7 @@ export function conduit(
     if (!k) return;
     k.depth = Math.max(k.depth, 0.085);
     k.flash = 1;
-    spawnPulse(now);
+    advanceBrandTyping(now);
     const labelStr = String(k.id + 1).padStart(2, "0");
     liveRegion.textContent = `Key ${labelStr}`;
     opts.onRead?.(labelStr);
@@ -779,16 +973,13 @@ export function conduit(
     const sinT = Math.sin(tiltX);
 
     const rotated: Vec3[] = OCT_VERTS.map(([vx, vy, vz]) => {
-      // Rotate around vertical z axis
       const rx = vx * cosA - vy * sinA;
       const ry = vx * sinA + vy * cosA;
-      // Gentle forward pitch so all edges read cleanly
       const py = ry * cosT - vz * sinT;
       const pz = ry * sinT + vz * cosT;
       return [rx, py, pz];
     });
 
-    // Sort faces back-to-front by average depth (ry: lower/more negative is farther back)
     const faceOrder = OCT_FACES.map((face, idx) => {
       const avgDepth =
         (rotated[face[0]][1] + rotated[face[1]][1] + rotated[face[2]][1]) / 3;
@@ -802,38 +993,36 @@ export function conduit(
       const fEl = octFaceEls[i];
       const pts: Pt2[] = face.map((vi) => {
         const [rx, , pz] = rotated[vi];
-        return screenPt(mCx + rx, 0.04, mCz + pz);
+        return screenPt(octCx + rx, 0.04, octCz + pz);
       });
       fEl.setAttribute("d", polyPath(pts));
 
-      // Bottom-to-top cobalt wave (-1.38 .. +1.38 normalized to 0..1)
-      const normHeight = (avgZ + 1.38) / 2.76;
+      const normHeight = (avgZ + 0.92) / 1.84;
       const waveBand =
         flashAmt > 0.02
           ? Math.max(0, 1 - Math.abs(normHeight - waveProg) * 2.2) * flashAmt
           : 0;
 
-      if (waveBand > 0.12) {
+      if (waveBand > 0.14) {
         fEl.setAttribute("stroke", "var(--conduit-signal)");
-        fEl.setAttribute("stroke-width", (0.95 + waveBand * 0.7).toFixed(2));
+        fEl.setAttribute("stroke-width", (0.9 + waveBand * 0.65).toFixed(2));
       } else {
         fEl.setAttribute("stroke", "var(--hairline-hi)");
-        fEl.setAttribute("stroke-width", "0.95");
+        fEl.setAttribute("stroke-width", "0.9");
       }
     }
 
-    // Compass ring cobalt arrival arc
     if (ringArcProgress < 1 && flashAmt > 0.02) {
-      const startA = -Math.PI * 0.5 + ringArcProgress * 0.9;
-      const endA = startA + 0.55;
+      const startA = -Math.PI * 0.5 + ringArcProgress * 1.1;
+      const endA = startA + 0.65;
       let arcD = "";
       const steps = 12;
       for (let s = 0; s <= steps; s += 1) {
         const a = startA + ((endA - startA) * s) / steps;
         const pt = screenPt(
-          mCx + Math.cos(a) * compassRadius,
+          octCx + Math.cos(a) * compassRadius,
           0.03,
-          mCz + Math.sin(a) * compassRadius
+          octCz + Math.sin(a) * compassRadius
         );
         arcD += `${s === 0 ? "M" : "L"}${fmt(pt[0])} ${fmt(pt[1])}`;
       }
@@ -844,10 +1033,8 @@ export function conduit(
     }
   };
 
-  // Initial octahedron frame
   renderOctahedron(octAngle, 0, 1);
 
-  // Pointer interaction on SVG
   const clientToViewBox = (e: PointerEvent): Pt2 => {
     const rect = svg.getBoundingClientRect();
     const vx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 1000;
@@ -857,7 +1044,7 @@ export function conduit(
 
   const findNearestKey = (pt: Pt2): number | null => {
     let bestId: number | null = null;
-    let bestDistSq = 28 * 28; // hit radius around keycap
+    let bestDistSq = 28 * 28;
     for (const k of keys) {
       const dx = k.screenCenter[0] - pt[0];
       const dy = k.screenCenter[1] - pt[1];
@@ -870,6 +1057,12 @@ export function conduit(
     return bestId;
   };
 
+  const isNearMouse = (pt: Pt2): boolean => {
+    const dx = mouseScreenCenter[0] - pt[0];
+    const dy = mouseScreenCenter[1] - pt[1];
+    return dx * dx + dy * dy < 42 * 42;
+  };
+
   const onPointerMove = (e: PointerEvent) => {
     const pt = clientToViewBox(e);
     const nearest = findNearestKey(pt);
@@ -879,6 +1072,10 @@ export function conduit(
       triggerKey(nearest, performance.now());
     } else if (nearest === null) {
       hoveredKeyId = null;
+      if (isNearMouse(pt) && mouseFlash < 0.2) {
+        mouseFlash = 1;
+        triggerScreenPulse();
+      }
     }
   };
 
@@ -889,6 +1086,9 @@ export function conduit(
       pointerActive = true;
       hoveredKeyId = nearest;
       triggerKey(nearest, performance.now());
+    } else if (isNearMouse(pt)) {
+      mouseFlash = 1;
+      advanceBrandTyping(performance.now());
     }
   };
 
@@ -942,33 +1142,52 @@ export function conduit(
     lastFrameTime = now;
     const elapsedSec = (now - startTime) / 1000;
 
-    // 1. Tower breathing ring (6s calm cycle, always runs gently)
+    // 1. CPU Tower calm breathing power ring & LED (6s cycle)
     const breathPhase = (elapsedSec % 6) / 6;
-    const breathSine = 0.5 - 0.5 * Math.cos(breathPhase * Math.PI * 2); // 0 -> 1 -> 0
-    const ringOpacity = 0.25 + breathSine * 0.55;
-    const ringScale = 0.97 + breathSine * 0.06;
-    towerRingEl.setAttribute("d", buildTowerRingD(ringScale));
-    towerRingEl.setAttribute("opacity", ringOpacity.toFixed(3));
+    const breathSine = 0.5 - 0.5 * Math.cos(breathPhase * Math.PI * 2);
+    towerRingEl.setAttribute("d", buildTowerRingD(0.97 + breathSine * 0.06));
+    towerRingEl.setAttribute("opacity", (0.28 + breathSine * 0.52).toFixed(3));
+    cpuLedEl.setAttribute("opacity", (0.35 + breathSine * 0.55).toFixed(3));
 
-    // 2. Idle practised phrase when pointer & keyboard focus are away
+    // 2. Smooth idle typing of "BRIGHTWAY" synced with practised keystrokes
     if (
       opts.play &&
       !reducedMotion &&
       !pointerActive &&
-      focusedKeyId === null &&
-      now - lastAutoKeyTime >= 1200
+      focusedKeyId === null
     ) {
-      lastAutoKeyTime = now;
-      const nextKey = PRACTISED_PHRASE[phraseIndex % PRACTISED_PHRASE.length];
-      phraseIndex += 1;
-      triggerKey(nextKey, now);
+      if (typedCount < BRAND_WORD.length) {
+        if (now - lastTypeTime >= 260) {
+          lastTypeTime = now;
+          const keyToPress = TYPING_KEYS[typedCount % TYPING_KEYS.length];
+          triggerKey(keyToPress, now);
+        }
+      } else if (now >= holdUntil) {
+        // Gently reset to re-type "BRIGHTWAY"
+        typedCount = 0;
+        lastTypeTime = now - 80;
+      }
     }
 
-    // 3. Critically-damped spring update for keys + neighbour dip around hovered key
+    // 3. Render animated "BRIGHTWAY" text + subtle blinking cursor + underline sweep
+    const cursorOn = Math.floor(elapsedSec * 2.1) % 2 === 0;
+    const visibleWord = BRAND_WORD.slice(0, typedCount);
+    const showCursor = !reducedMotion && (typedCount < BRAND_WORD.length || cursorOn);
+    brandTextEl.textContent =
+      typedCount === 0 ? (cursorOn ? "|" : "") : `${visibleWord}${showCursor ? "|" : ""}`;
+
+    const underlineProgress = typedCount / BRAND_WORD.length;
+    underlineEl.setAttribute("stroke-dashoffset", (1 - underlineProgress).toFixed(3));
+    subTextEl.setAttribute(
+      "opacity",
+      typedCount >= BRAND_WORD.length ? "0.85" : (underlineProgress * 0.35).toFixed(2)
+    );
+
+    // 4. Critically-damped spring update for keys + neighbour dip
     const activeKey = hoveredKeyId !== null ? keys[hoveredKeyId] : null;
     const patchRadius = 1.4 + opts.intensity * 2.2;
     const stiffness = 135;
-    const damping = 2 * Math.sqrt(stiffness); // critically damped (zero overshoot)
+    const damping = 2 * Math.sqrt(stiffness);
 
     for (const k of keys) {
       let targetDepth = 0;
@@ -976,9 +1195,7 @@ export function conduit(
         if (k.id === activeKey.id) {
           targetDepth = 0.085;
         } else {
-          const dx = k.cx - activeKey.cx;
-          const dy = k.cy - activeKey.cy;
-          const dist = Math.hypot(dx, dy);
+          const dist = Math.hypot(k.cx - activeKey.cx, k.cy - activeKey.cy);
           if (dist < patchRadius) {
             const falloff = 1 - dist / patchRadius;
             targetDepth = 0.085 * falloff * falloff * (0.35 + opts.intensity * 0.45);
@@ -993,7 +1210,7 @@ export function conduit(
       if (activeKey && k.id === activeKey.id) {
         k.flash = Math.min(1, k.flash + dt * 5);
       } else if (k.flash > 0) {
-        k.flash = Math.max(0, k.flash - dt * 2.0);
+        k.flash = Math.max(0, k.flash - dt * 2.4);
       }
 
       if (k.depth > 0.0005 || Math.abs(k.vel) > 0.0005 || k.flash > 0.005) {
@@ -1005,29 +1222,13 @@ export function conduit(
       }
     }
 
-    // 4. Advance cobalt conduit pulses (1.4s end-to-end)
-    for (let i = pulses.length - 1; i >= 0; i -= 1) {
-      const p = pulses[i];
-      const prog = (now - p.startTime) / 1400;
-      if (prog >= 1) {
-        if (!p.arrived) {
-          p.arrived = true;
-          octFlash = Math.min(1, octFlash + 0.85);
-          octWaveProgress = 0;
-          ringArcProgress = 0;
-        }
-        p.el.remove();
-        pulses.splice(i, 1);
-      } else {
-        // Move dash along pathLength="1"
-        const offset = 0.08 - prog * 1.08;
-        p.el.setAttribute("stroke-dashoffset", offset.toFixed(4));
-        const edgeFade = Math.min(1, prog * 8, (1 - prog) * 8);
-        p.el.setAttribute("opacity", (0.95 * edgeFade).toFixed(2));
-      }
+    // Mouse left-click cobalt highlight decay
+    if (mouseFlash > 0) {
+      mouseFlash = Math.max(0, mouseFlash - dt * 2.2);
+      mouseSignalEl.setAttribute("opacity", mouseFlash.toFixed(2));
     }
 
-    // 5. Octahedron slow rotation (1 turn per 24s) + arrival flash wave (0.6s)
+    // 5. Octahedron slow rotation (1 turn per 24s) + subtle cobalt pulse wave
     if (!reducedMotion) {
       octAngle += (Math.PI * 2 * dt) / 24;
     }
@@ -1041,7 +1242,6 @@ export function conduit(
     rafId = requestAnimationFrame(tick);
   };
 
-  // Pause when scrolled off screen
   const observer = new IntersectionObserver(
     (entries) => {
       const nowVis = entries[0]?.isIntersecting ?? true;
@@ -1055,8 +1255,7 @@ export function conduit(
   );
   observer.observe(wrapper);
 
-  // Trigger first pulse shortly after mount
-  lastAutoKeyTime = performance.now() - 400;
+  lastTypeTime = performance.now();
   rafId = requestAnimationFrame(tick);
 
   return {
@@ -1114,7 +1313,6 @@ export function Conduit({
       handleRef.current?.destroy();
       handleRef.current = null;
     };
-    // Mount once; live prop changes flow through handle.update
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
