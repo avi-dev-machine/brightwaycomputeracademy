@@ -33,6 +33,11 @@ import {
   PaymentModeAnalytics,
   type PaymentModeBreakdown,
 } from "@/components/dashboard/payment-mode-analytics";
+import {
+  DailyCollectionSection,
+  type TodayIstBreakdown,
+  type DailyHistoryRow,
+} from "@/components/dashboard/daily-collection-section";
 
 interface DashboardAnalytics {
   active_month: string;
@@ -50,6 +55,9 @@ interface DashboardAnalytics {
   total_paid_invoices: number;
   today_revenue_collected?: number;
   today_transactions_count?: number;
+  today_ist_breakdown?: TodayIstBreakdown;
+  daily_collection_history?: DailyHistoryRow[];
+  pending_admissions_count?: number;
   monthly_revenue_collected: number;
   monthly_pending_dues: number;
   all_time_revenue_collected: number;
@@ -120,6 +128,91 @@ export default function AdminDashboardPage() {
   const [selectedYear, setSelectedYear] = useState(defaultPeriod.yearStr);
   const [selectedMonthNum, setSelectedMonthNum] = useState(defaultPeriod.monthNum);
   const activeMonth = `${selectedYear}-${selectedMonthNum}`;
+
+  // Pending Admission Requests Modal State
+  const [showAdmissionsModal, setShowAdmissionsModal] = useState(false);
+  const [processingAdmId, setProcessingAdmId] = useState<string | null>(null);
+
+  const { data: pendingAdmissions } = useQuery<
+    Array<{
+      id: string;
+      application_number: string;
+      student_name: string;
+      parent_name?: string;
+      contact_number: string;
+      course: string;
+      course_name?: string;
+      address?: string;
+      created_at: string;
+    }>
+  >({
+    queryKey: ["admin", "admissions", "PENDING"],
+    queryFn: () =>
+      api.get("/v1/admin/admissions", {
+        status: "PENDING",
+      }),
+    enabled: isSuperAdmin,
+  });
+
+  const handleQuickApproveAdmission = async (adm: {
+    id: string;
+    student_name: string;
+  }) => {
+    setProcessingAdmId(adm.id);
+    try {
+      const res = await api.post<{
+        student_id: string;
+        password: string;
+        whatsapp_delivery_status?: string;
+        whatsapp_url?: string | null;
+      }>(`/v1/admin/admissions/${adm.id}/approve`, {
+        monthly_fee: 600,
+      });
+      toast({
+        type: "success",
+        title: `Approved ${adm.student_name}`,
+        description: `Student ID: ${res.student_id} | Passcode: ${res.password} • WhatsApp: ${res.whatsapp_delivery_status || "READY"}`,
+      });
+      if (res.whatsapp_delivery_status !== "SENT" && res.whatsapp_url) {
+        window.open(res.whatsapp_url, "_blank", "noopener,noreferrer");
+      }
+      queryClient.invalidateQueries({ queryKey: ["admin"] });
+    } catch (err) {
+      toast({
+        type: "error",
+        title: "Approval Failed",
+        description:
+          err instanceof Error ? err.message : "Could not approve admission.",
+      });
+    } finally {
+      setProcessingAdmId(null);
+    }
+  };
+
+  const handleQuickDisapproveAdmission = async (adm: {
+    id: string;
+    student_name: string;
+  }) => {
+    setProcessingAdmId(adm.id);
+    try {
+      await api.post(`/v1/admin/admissions/${adm.id}/reject`, {});
+      toast({
+        type: "success",
+        title: "Application Disapproved",
+        description: `${adm.student_name} has been marked as rejected.`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["admin"] });
+    } catch (err) {
+      toast({
+        type: "error",
+        title: "Action Failed",
+        description:
+          err instanceof Error ? err.message : "Could not disapprove admission.",
+      });
+    } finally {
+      setProcessingAdmId(null);
+    }
+  };
 
   // Super Admin Add Student Modal State
   const [showAddStudentModal, setShowAddStudentModal] = useState(false);
@@ -498,6 +591,51 @@ export default function AdminDashboardPage() {
               </p>
             </div>
           </div>
+
+          {/* Pending Online Admission Requests Notification Banner */}
+          {pendingAdmissions && pendingAdmissions.length > 0 && (
+            <div className="rounded-2xl border border-amber-300/90 bg-amber-50/80 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-rose-600 px-2 text-xs font-black text-white shadow-xs">
+                  {pendingAdmissions.length}
+                </span>
+                <div>
+                  <p className="text-sm font-extrabold text-amber-950">
+                    {pendingAdmissions.length} Pending Online Admission{" "}
+                    {pendingAdmissions.length === 1 ? "Request" : "Requests"}
+                  </p>
+                  <p className="text-xs text-amber-900/80">
+                    Approve to enroll into the Student Directory and send an
+                    automated WhatsApp confirmation, or Disapprove to reject.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowAdmissionsModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A1F44] hover:bg-[#1D4ED8] text-white px-4 py-2 text-xs font-extrabold shadow-xs transition-colors cursor-pointer"
+                >
+                  <span>Review Requests ({pendingAdmissions.length})</span>
+                </button>
+                <Link
+                  href="/admin/admissions"
+                  className="rounded-xl border border-amber-400/70 bg-white hover:bg-amber-100/60 text-amber-950 px-3.5 py-2 text-xs font-bold"
+                >
+                  Full Page
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {/* Section 1b: Today's Collection (IST Auto-Midnight Reset) + Clickable Date-Wise Daily Collection Table */}
+          <DailyCollectionSection
+            today={stats.today_ist_breakdown}
+            dailyHistory={stats.daily_collection_history}
+            showHistoryTable
+            theme="navy"
+          />
 
           {/* Section 2: Collection by Payment Mode (Cash, UPI, Razorpay + Donut) */}
           <PaymentModeAnalytics
@@ -988,6 +1126,99 @@ export default function AdminDashboardPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Pending Online Admission Requests Modal (Approve + Auto-WhatsApp / Disapprove) */}
+      {showAdmissionsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto backdrop-blur-xs">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 my-8">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#1D4ED8]">
+                  Super Admin • Online Admission Verification
+                </span>
+                <h3 className="text-lg font-extrabold text-[#0A1F44]">
+                  Pending Admission Requests ({pendingAdmissions?.length || 0})
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAdmissionsModal(false)}
+                className="rounded-lg p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {!pendingAdmissions || pendingAdmissions.length === 0 ? (
+              <p className="py-8 text-center text-xs text-slate-500">
+                All pending admission requests have been processed.
+              </p>
+            ) : (
+              <div className="max-h-[60vh] overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200">
+                {pendingAdmissions.map((adm) => {
+                  const isBusy = processingAdmId === adm.id;
+                  return (
+                    <div
+                      key={adm.id}
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-extrabold text-sm text-slate-900">
+                            {adm.student_name}
+                          </p>
+                          <span className="rounded bg-blue-50 text-[#1E3A8A] px-2 py-0.5 text-[10px] font-extrabold">
+                            {adm.course_name || adm.course}
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-500">
+                            {adm.application_number}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600">
+                          Guardian: {adm.parent_name || "—"} • Mobile:{" "}
+                          <span className="font-mono font-bold text-slate-800">
+                            +91 {adm.contact_number}
+                          </span>
+                        </p>
+                        {adm.address && (
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {adm.address}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleQuickApproveAdmission(adm)}
+                          className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+                        >
+                          {isBusy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          )}
+                          <span>Approve</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleQuickDisapproveAdmission(adm)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 disabled:opacity-60 text-rose-700 px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          <span>Disapprove</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

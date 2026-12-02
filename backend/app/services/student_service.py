@@ -764,9 +764,13 @@ class StudentService:
             and_conditions.append({"student_id": {"$gt": ""}})
 
         if active_status and active_status.strip().upper() == "ACTIVE":
-            and_conditions.append({"active": {"$ne": False}})
+            and_conditions.append(
+                {"$and": [{"active": {"$ne": False}}, {"status": {"$ne": "INACTIVE"}}]}
+            )
         elif active_status and active_status.strip().upper() == "INACTIVE":
-            and_conditions.append({"active": False})
+            and_conditions.append(
+                {"$or": [{"active": False}, {"status": "INACTIVE"}]}
+            )
 
         if search and search.strip():
             rx = {"$regex": re.escape(search.strip()), "$options": "i"}

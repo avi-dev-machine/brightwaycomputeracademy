@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
+import { CameraPhotoCapture } from "@/components/ui/camera-photo-capture";
 
 interface StudentIdCardGeneratorProps {
   studentId: string;
@@ -312,15 +313,12 @@ export function StudentIdCardGenerator({
     activePhotoSrc,
   ]);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!["image/jpeg", "image/jpg", "image/png"].includes(file.type.toLowerCase())) {
+  const uploadPhotoFile = async (file: File) => {
+    if (!["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type.toLowerCase()) && !file.type.startsWith("image/")) {
       toast({
         type: "error",
         title: "Invalid Image Format",
-        description: "Please select a PNG or JPEG photograph.",
+        description: "Please select or capture a PNG or JPEG photograph.",
       });
       return;
     }
@@ -372,9 +370,6 @@ export function StudentIdCardGenerator({
       });
     } finally {
       setIsUploading(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
     }
   };
 
@@ -448,28 +443,12 @@ export function StudentIdCardGenerator({
 
         {allowPhotoUpload && (
           <div className="flex flex-wrap items-center gap-2.5">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/png,image/jpeg"
-              onChange={handleFileChange}
-              className="hidden"
+            <CameraPhotoCapture
+              onFileSelected={uploadPhotoFile}
+              isUploading={isUploading}
+              cameraLabel="Take Photo (Camera)"
+              fileLabel="Choose File"
             />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#2563EB] bg-blue-50/70 hover:bg-blue-100/80 text-[#1E3A8A] px-4 py-2.5 text-xs font-extrabold transition-colors cursor-pointer"
-            >
-              {isUploading ? (
-                <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" />
-              ) : (
-                <Camera className="h-4 w-4 text-[#2563EB]" />
-              )}
-              <span>
-                {isUploading ? "Uploading Photo..." : "Update Student Photo"}
-              </span>
-            </button>
           </div>
         )}
       </div>

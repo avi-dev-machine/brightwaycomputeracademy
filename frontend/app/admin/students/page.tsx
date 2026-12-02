@@ -7,6 +7,7 @@ import { api } from "@/lib/api/client";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/components/ui/toast";
 import { StudentDirectoryTable } from "@/components/students/student-directory-table";
+import { CameraPhotoCapture } from "@/components/ui/camera-photo-capture";
 
 const ROMAN_CLASSES = [
   "I",
@@ -284,15 +285,28 @@ export default function AdminStudentsDirectoryPage() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Student Photograph (Optional)
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Student Photograph (Camera or File)
                 </label>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg"
-                  onChange={handlePhotoChange}
-                  className="w-full text-xs"
-                />
+                <div className="flex flex-wrap items-center gap-3">
+                  <CameraPhotoCapture
+                    compact
+                    onFileSelected={(file) => {
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === "string") {
+                          setNewPhotoDataUrl(reader.result);
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                  {newPhotoDataUrl && (
+                    <span className="text-[11px] font-bold text-emerald-700">
+                      ✓ Photo attached
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs font-bold text-slate-700 mb-1">

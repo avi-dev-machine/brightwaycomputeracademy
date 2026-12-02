@@ -260,7 +260,8 @@ export default function AdminPhotoAlbumsPage() {
         ref={fileInputRef}
         type="file"
         multiple
-        accept="image/png,image/jpeg"
+        accept="image/*"
+        capture="environment"
         onChange={handleMultiPhotoSelect}
         className="hidden"
       />

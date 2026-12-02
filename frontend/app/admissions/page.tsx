@@ -14,6 +14,7 @@ import {
 import { PublicHeader } from "@/components/layout/public-header";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { useToast } from "@/components/ui/toast";
+import { CameraPhotoCapture } from "@/components/ui/camera-photo-capture";
 
 function CharBoxesDisplay({
   value,
@@ -95,9 +96,7 @@ export default function OnlineAdmissionPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { toast } = useToast();
 
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handlePhotoFile = (file: File) => {
     if (file.size > 2 * 1024 * 1024) {
       toast({
         type: "error",
@@ -113,6 +112,12 @@ export default function OnlineAdmissionPage() {
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    handlePhotoFile(file);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -341,27 +346,37 @@ export default function OnlineAdmissionPage() {
                     </div>
                   </div>
 
-                  {/* Photo Upload Box */}
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-28 h-33 border-2 border-slate-800 flex flex-col items-center justify-center text-center p-1 hover:bg-red-50/40 cursor-pointer shrink-0 overflow-hidden"
-                  >
-                    {photoDataUrl ? (
-                      <img
-                        src={photoDataUrl}
-                        alt="Applicant"
-                        className="w-full h-full object-cover"
+                  {/* Photo Upload & Direct Camera Capture Box */}
+                  <div className="flex flex-col items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-28 h-33 border-2 border-slate-800 flex flex-col items-center justify-center text-center p-1 hover:bg-red-50/40 cursor-pointer overflow-hidden"
+                    >
+                      {photoDataUrl ? (
+                        <img
+                          src={photoDataUrl}
+                          alt="Applicant"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <>
+                          <Camera className="h-5 w-5 text-[#b51f24] mb-1" />
+                          <span className="text-[10px] font-bold text-slate-700">
+                            APPLICANT PHOTO
+                          </span>
+                        </>
+                      )}
+                    </button>
+                    <div className="print:hidden">
+                      <CameraPhotoCapture
+                        compact
+                        onFileSelected={handlePhotoFile}
+                        cameraLabel="Camera"
+                        fileLabel="File"
                       />
-                    ) : (
-                      <>
-                        <Camera className="h-5 w-5 text-[#b51f24] mb-1" />
-                        <span className="text-[10px] font-bold text-slate-700">
-                          CLICK TO UPLOAD PHOTO
-                        </span>
-                      </>
-                    )}
-                  </button>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Red Banner */}
@@ -740,26 +755,36 @@ export default function OnlineAdmissionPage() {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-27 h-32 border-2 border-[#16214c] flex flex-col items-center justify-center text-center p-1 hover:bg-blue-50/40 cursor-pointer shrink-0 overflow-hidden"
-                  >
-                    {photoDataUrl ? (
-                      <img
-                        src={photoDataUrl}
-                        alt="Applicant"
-                        className="w-full h-full object-cover"
+                  <div className="flex flex-col items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-27 h-32 border-2 border-[#16214c] flex flex-col items-center justify-center text-center p-1 hover:bg-blue-50/40 cursor-pointer overflow-hidden"
+                    >
+                      {photoDataUrl ? (
+                        <img
+                          src={photoDataUrl}
+                          alt="Applicant"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <>
+                          <Camera className="h-5 w-5 text-[#16214c] mb-1" />
+                          <span className="text-[10px] font-bold text-[#16214c]">
+                            PHOTO
+                          </span>
+                        </>
+                      )}
+                    </button>
+                    <div className="print:hidden">
+                      <CameraPhotoCapture
+                        compact
+                        onFileSelected={handlePhotoFile}
+                        cameraLabel="Camera"
+                        fileLabel="File"
                       />
-                    ) : (
-                      <>
-                        <Camera className="h-5 w-5 text-[#16214c] mb-1" />
-                        <span className="text-[10px] font-bold text-[#16214c]">
-                          PHOTO
-                        </span>
-                      </>
-                    )}
-                  </button>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Thick Navy Divider */}

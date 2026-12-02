@@ -10,7 +10,7 @@ Implements Section 4 & Section 9 of `edit.md`:
 """
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
@@ -19,10 +19,199 @@ from pymongo import ASCENDING
 from app.core.constants import MONTH_NAMES, format_month_label, get_active_month
 from app.core.passwords import generate_student_passcode
 
+IST_TZ = timezone(timedelta(hours=5, minutes=30))
+
+
+def _normalize_payment_mode_bucket(raw_mode: Any) -> str:
+    m_up = str(raw_mode or "CASH").strip().upper()
+    if "RAZORPAY" in m_up or m_up == "ONLINE":
+        return "RAZORPAY"
+    if any(
+        tok in m_up
+        for tok in ("UPI", "GPAY", "PHONEPE", "PAYTM", "QR", "BANK", "NEFT", "IMPS")
+    ):
+        return "UPI"
+    return "CASH"
+
+
+def _to_ist_date_str(raw_dt: Any) -> str:
+    if isinstance(raw_dt, datetime):
+        dt = raw_dt if raw_dt.tzinfo is not None else raw_dt.replace(tzinfo=UTC)
+        return dt.astimezone(IST_TZ).strftime("%Y-%m-%d")
+    s = str(raw_dt or "").strip()
+    if not s:
+        return ""
+    if len(s) == 10 and s[4] == "-" and s[7] == "-":
+        return s
+    try:
+        parsed = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=UTC)
+        return parsed.astimezone(IST_TZ).strftime("%Y-%m-%d")
+    except ValueError:
+        return s[:10]
+
+
+def _format_ist_date_label(date_str: str) -> str:
+    try:
+        dt = datetime.strptime(date_str[:10], "%Y-%m-%d")
+        return dt.strftime("%d %b %Y")
+    except ValueError:
+        return date_str
+
 
 class ReportService:
     def __init__(self, conn: Any) -> None:
         self._db = conn
+
+    def get_daily_summary(self, *, include_history: bool = False) -> dict[str, Any]:
+        """Compute strict IST (Asia/Kolkata) daily collection breakdown (Cash, UPI, Razorpay)
+        with automatic midnight reset (never deletes historical records) and persist
+        date-wise summaries into `daily_collection_logs`.
+        """
+        now_ist = datetime.now(tz=IST_TZ)
+        today_ist = now_ist.strftime("%Y-%m-%d")
+
+        by_date: dict[str, dict[str, Any]] = {}
+        seen_ids: set[str] = set()
+
+        for fp_doc in self._db["fee_payments"].find(
+            {"status": {"$in": ["PAID", "PARTIALLY PAID"]}},
+            {
+                "id": 1,
+                "student_id": 1,
+                "student_name": 1,
+                "course": 1,
+                "month_year": 1,
+                "invoice_number": 1,
+                "status": 1,
+                "amount": 1,
+                "payment_mode": 1,
+                "payment_date": 1,
+                "invoice_date": 1,
+                "generated_by_name": 1,
+                "_id": 0,
+            },
+        ):
+            fp_id = str(fp_doc.get("id") or "")
+            if fp_id and fp_id in seen_ids:
+                continue
+            if fp_id:
+                seen_ids.add(fp_id)
+
+            amt_dec = Decimal(str(fp_doc.get("amount", 0))).quantize(Decimal("0.01"))
+            if amt_dec <= Decimal("0.00"):
+                continue
+
+            mode_bucket = _normalize_payment_mode_bucket(fp_doc.get("payment_mode"))
+            if mode_bucket == "RAZORPAY" and str(fp_doc.get("status", "")).upper() != "PAID":
+                continue
+
+            date_key = _to_ist_date_str(
+                fp_doc.get("payment_date") or fp_doc.get("invoice_date")
+            )
+            if not date_key:
+                continue
+
+            bucket = by_date.setdefault(
+                date_key,
+                {
+                    "date": date_key,
+                    "date_label": _format_ist_date_label(date_key),
+                    "total_amount": Decimal("0.00"),
+                    "cash_amount": Decimal("0.00"),
+                    "cash_count": 0,
+                    "upi_amount": Decimal("0.00"),
+                    "upi_count": 0,
+                    "razorpay_amount": Decimal("0.00"),
+                    "razorpay_count": 0,
+                    "total_count": 0,
+                    "transactions": [],
+                },
+            )
+            bucket["total_amount"] += amt_dec
+            bucket["total_count"] += 1
+            if mode_bucket == "CASH":
+                bucket["cash_amount"] += amt_dec
+                bucket["cash_count"] += 1
+            elif mode_bucket == "UPI":
+                bucket["upi_amount"] += amt_dec
+                bucket["upi_count"] += 1
+            else:
+                bucket["razorpay_amount"] += amt_dec
+                bucket["razorpay_count"] += 1
+
+            bucket["transactions"].append(
+                {
+                    "id": fp_id,
+                    "student_id": fp_doc.get("student_id") or "",
+                    "student_name": fp_doc.get("student_name") or "Student",
+                    "course": fp_doc.get("course") or "",
+                    "month_year": fp_doc.get("month_year") or "",
+                    "invoice_number": fp_doc.get("invoice_number") or "",
+                    "amount": float(amt_dec),
+                    "payment_mode": str(fp_doc.get("payment_mode") or "CASH").upper(),
+                    "mode_bucket": mode_bucket,
+                    "generated_by_name": fp_doc.get("generated_by_name") or "Admin",
+                    "payment_date": str(fp_doc.get("payment_date") or ""),
+                }
+            )
+
+        # Persist/upsert daily totals into `daily_collection_logs` table/collection
+        now_iso = datetime.now(tz=UTC).isoformat()
+        formatted_history: list[dict[str, Any]] = []
+        for date_key in sorted(by_date.keys(), reverse=True):
+            row = by_date[date_key]
+            summary_doc = {
+                "id": date_key,
+                "date": date_key,
+                "date_label": row["date_label"],
+                "total_amount": float(row["total_amount"]),
+                "cash_amount": float(row["cash_amount"]),
+                "cash_count": row["cash_count"],
+                "upi_amount": float(row["upi_amount"]),
+                "upi_count": row["upi_count"],
+                "razorpay_amount": float(row["razorpay_amount"]),
+                "razorpay_count": row["razorpay_count"],
+                "total_count": row["total_count"],
+                "updated_at": now_iso,
+            }
+            try:
+                self._db["daily_collection_logs"].update_one(
+                    {"id": date_key},
+                    {"$set": summary_doc},
+                    upsert=True,
+                )
+            except Exception:
+                pass
+
+            formatted_history.append(
+                {
+                    **summary_doc,
+                    "transactions": row["transactions"],
+                }
+            )
+
+        today_bucket = by_date.get(today_ist)
+        today_payload = {
+            "date": today_ist,
+            "date_label": _format_ist_date_label(today_ist),
+            "timezone": "Asia/Kolkata",
+            "total_today": float(today_bucket["total_amount"]) if today_bucket else 0.0,
+            "cash_today": float(today_bucket["cash_amount"]) if today_bucket else 0.0,
+            "cash_today_count": today_bucket["cash_count"] if today_bucket else 0,
+            "upi_today": float(today_bucket["upi_amount"]) if today_bucket else 0.0,
+            "upi_today_count": today_bucket["upi_count"] if today_bucket else 0,
+            "razorpay_today": float(today_bucket["razorpay_amount"]) if today_bucket else 0.0,
+            "razorpay_today_count": today_bucket["razorpay_count"] if today_bucket else 0,
+            "total_today_count": today_bucket["total_count"] if today_bucket else 0,
+            "today_transactions": today_bucket["transactions"] if today_bucket else [],
+        }
+
+        result: dict[str, Any] = {"today": today_payload}
+        if include_history:
+            result["daily_history"] = formatted_history
+        return result
 
     def dashboard(
         self,
@@ -395,6 +584,10 @@ class ReportService:
         year_str = resolved_month.split("-")[0] if "-" in resolved_month else "2026"
         twelve_months = [f"{year_str}-{m:02d}" for m in range(1, 13)]
 
+        daily_summary_bundle = self.get_daily_summary(include_history=True)
+        today_ist_info = daily_summary_bundle["today"]
+        daily_history_rows = daily_summary_bundle.get("daily_history", [])
+
         return {
             "active_month": resolved_month,
             "active_month_label": format_month_label(resolved_month),
@@ -421,8 +614,10 @@ class ReportService:
             "total_paid_invoices": total_paid_invoices,
             "overdue_students_count": unpaid_students_count,
             "pending_admissions_count": pending_admissions_count,
-            "today_revenue_collected": float(today_collected),
-            "today_transactions_count": today_transactions_count,
+            "today_revenue_collected": float(today_ist_info["total_today"]),
+            "today_transactions_count": int(today_ist_info["total_today_count"]),
+            "today_ist_breakdown": today_ist_info,
+            "daily_collection_history": daily_history_rows,
             "monthly_revenue_collected": float(monthly_collected),
             "monthly_pending_dues": float(monthly_pending),
             "expected_monthly_revenue": float(monthly_collected + monthly_pending),

@@ -64,6 +64,9 @@ export function StudentDirectoryTable({
     (user?.role === "ADMIN" ? "/fee-admin/students" : "/admin/students");
   const [search, setSearch] = useState("");
   const [selectedCourse, setSelectedCourse] = useState("ALL");
+  const [selectedStatus, setSelectedStatus] = useState<
+    "ACTIVE" | "INACTIVE" | "ALL"
+  >("ACTIVE");
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState<SortField>("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
@@ -74,6 +77,7 @@ export function StudentDirectoryTable({
         "admin",
         "student-directory",
         selectedCourse,
+        selectedStatus,
         search,
         page,
         defaultPageSize,
@@ -87,6 +91,9 @@ export function StudentDirectoryTable({
           sort_by: sortBy,
           sort_order: sortOrder,
           ...(selectedCourse !== "ALL" ? { course: selectedCourse } : {}),
+          ...(selectedStatus !== "ALL"
+            ? { active_status: selectedStatus }
+            : {}),
           ...(search.trim() ? { search: search.trim() } : {}),
         }),
     });
@@ -142,6 +149,37 @@ export function StudentDirectoryTable({
               {headerActions}
             </div>
           )}
+        </div>
+
+        {/* Active / Inactive Student Separation Tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/80">
+            {(
+              [
+                { key: "ACTIVE", label: "Active Students" },
+                { key: "INACTIVE", label: "Inactive Students" },
+                { key: "ALL", label: "All Students" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setSelectedStatus(tab.key);
+                  setPage(1);
+                }}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-extrabold transition-all cursor-pointer ${
+                  selectedStatus === tab.key
+                    ? tab.key === "INACTIVE"
+                      ? "bg-rose-600 text-white shadow-2xs"
+                      : "bg-[#1E3A8A] text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Search & Course Filter Bar */}

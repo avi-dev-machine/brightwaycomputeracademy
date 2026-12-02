@@ -27,6 +27,17 @@ def dashboard(
     )
 
 
+@router.get("/daily-summary", response_model=ApiResponse[dict[str, Any]])
+def daily_collection_summary(
+    user: AdminDep,
+    container: ContainerDep,
+) -> ApiResponse[dict[str, Any]]:
+    include_history = str(getattr(user.role, "value", user.role)).upper() == "SUPER_ADMIN"
+    return ok(
+        report_service(container).get_daily_summary(include_history=include_history)
+    )
+
+
 @router.get("/fee-ledger", response_model=ApiResponse[dict[str, Any]])
 def fee_ledger_matrix(
     _user: AdminDep,

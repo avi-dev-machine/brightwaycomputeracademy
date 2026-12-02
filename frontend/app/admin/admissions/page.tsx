@@ -56,15 +56,20 @@ export default function AdminAdmissionsPage() {
       const res = await api.post<{
         student_id: string;
         password: string;
+        whatsapp_delivery_status?: string;
+        whatsapp_url?: string | null;
       }>(`/v1/admin/admissions/${approvingItem.id}/approve`, {
         student_id: assignId.trim() || undefined,
         monthly_fee: Number(assignFee) || 600,
       });
       toast({
         type: "success",
-        title: "Admission Approved & Student Enrolled",
-        description: `Student ID: ${res.student_id} | Password: ${res.password}`,
+        title: "Admission Approved & WhatsApp Triggered",
+        description: `Student ID: ${res.student_id} | Passcode: ${res.password} • WhatsApp: ${res.whatsapp_delivery_status || "READY"}`,
       });
+      if (res.whatsapp_delivery_status !== "SENT" && res.whatsapp_url) {
+        window.open(res.whatsapp_url, "_blank", "noopener,noreferrer");
+      }
       setApprovingItem(null);
       setAssignId("");
       queryClient.invalidateQueries({ queryKey: ["admin"] });

@@ -3034,14 +3034,29 @@ export default function SharedStudentProfilePage() {
               </div>
               <div>
                 <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
-                  Update Photo
+                  Update Photo (Camera or File)
                 </label>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg"
-                  onChange={handlePhotoSelect}
-                  className="w-full text-xs"
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-1 rounded-lg bg-[#1E3A8A] hover:bg-[#2563EB] text-white px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer">
+                    <span>Take Photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handlePhotoSelect}
+                      className="hidden"
+                    />
+                  </label>
+                  <label className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2.5 py-1.5 text-[11px] font-bold cursor-pointer">
+                    <span>Choose File</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/*"
+                      onChange={handlePhotoSelect}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
               </div>
               <div className="sm:col-span-3">
                 <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">

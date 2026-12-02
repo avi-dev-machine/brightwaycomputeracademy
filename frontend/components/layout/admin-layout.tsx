@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard,
   Users,
@@ -140,6 +141,17 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
   const isFeeAdmin = user?.role === "ADMIN";
+
+  const { data: pendingAdmissions } = useQuery<Array<{ id: string }>>({
+    queryKey: ["admin", "admissions", "PENDING"],
+    queryFn: () =>
+      api.get<Array<{ id: string }>>("/v1/admin/admissions", {
+        status: "PENDING",
+      }),
+    enabled: isSuperAdmin,
+    refetchInterval: 30000,
+  });
+  const pendingAdmissionsCount = pendingAdmissions?.length || 0;
 
   useEffect(() => {
     if (!isLoading) {
@@ -366,7 +378,13 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                     }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
-                    <span>{item.label}</span>
+                    <span className="flex-1 truncate">{item.label}</span>
+                    {item.href === "/admin/admissions" &&
+                      pendingAdmissionsCount > 0 && (
+                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-black text-white shadow-xs">
+                          {pendingAdmissionsCount}
+                        </span>
+                      )}
                   </Link>
                 );
               })}

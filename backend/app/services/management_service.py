@@ -2064,16 +2064,105 @@ class ManagementService:
             return_document=ReturnDocument.AFTER,
         )
         updated_adm.pop("_id", None)
+
+        # Automated WhatsApp Admission Confirmation Notification
+        settings = get_settings()
+        phone_digits = re.sub(r"[^0-9]", "", str(contact or ""))
+        phone_e164 = f"91{phone_digits[-10:]}" if len(phone_digits) >= 10 else ""
+        base_url = (
+            settings.public_app_url or "https://brightwayedu.in"
+        ).rstrip("/")
+        wa_message = (
+            f"BRIGHTWAY COMPUTER EDUCATION — Admission Confirmed!\n\n"
+            f"Dear {name},\n"
+            f"Congratulations! Your admission to Brightway Computer Academy has been approved.\n\n"
+            f"• Student ID: {student_id}\n"
+            f"• Course: {adm.get('course_name') or form_cat}\n"
+            f"• Monthly Fee: Rs. {monthly_fee:.0f}\n"
+            f"• Portal Passcode: {password}\n"
+            f"• Student Portal: {base_url}/login\n\n"
+            f"18, Rajdanga Gold Park, Kolkata - 700 107 | ASC WB-631"
+        )
+        wa_url = (
+            f"https://wa.me/{phone_e164}?text={urllib.parse.quote(wa_message)}"
+            if phone_e164
+            else None
+        )
+        wa_status = "MANUAL_FALLBACK_READY"
+        if not phone_e164:
+            wa_status = "NO_VALID_PHONE"
+        else:
+            try:
+                if settings.waha_api_url:
+                    headers = {"Content-Type": "application/json"}
+                    if settings.waha_api_key:
+                        headers["X-Api-Key"] = settings.waha_api_key
+                    resp = httpx.post(
+                        f"{settings.waha_api_url.rstrip('/')}/api/sendText",
+                        json={
+                            "session": settings.waha_session or "default",
+                            "chatId": f"{phone_e164}@c.us",
+                            "text": wa_message,
+                        },
+                        headers=headers,
+                        timeout=4.0,
+                    )
+                    if resp.status_code in (200, 201):
+                        wa_status = "SENT"
+                elif settings.whatsapp_api_url and settings.whatsapp_access_token:
+                    resp = httpx.post(
+                        settings.whatsapp_api_url,
+                        json={
+                            "messaging_product": "whatsapp",
+                            "to": phone_e164,
+                            "type": "text",
+                            "text": {"body": wa_message},
+                        },
+                        headers={
+                            "Authorization": f"Bearer {settings.whatsapp_access_token}",
+                            "Content-Type": "application/json",
+                        },
+                        timeout=4.0,
+                    )
+                    if resp.status_code in (200, 201):
+                        wa_status = "SENT"
+            except Exception:
+                wa_status = "MANUAL_FALLBACK_READY"
+
+        try:
+            self._db["whatsapp_logs"].insert_one(
+                {
+                    "id": str(uuid4()),
+                    "student_id": student_id,
+                    "student_name": name,
+                    "recipient_phone": phone_e164 or contact,
+                    "message_type": "ADMISSION_APPROVED",
+                    "delivery_status": wa_status,
+                    "whatsapp_url": wa_url,
+                    "message": wa_message,
+                    "sent_by_name": actor.full_name or "Abhijit Paul",
+                    "created_at": datetime.now(tz=UTC).isoformat(),
+                }
+            )
+        except Exception:
+            pass
+
         self.log_activity(
             actor,
             "APPROVE_ADMISSION",
             f"{name} -> {student_id}",
-            {"course": form_cat, "monthly_fee": monthly_fee},
+            {
+                "course": form_cat,
+                "monthly_fee": monthly_fee,
+                "whatsapp_delivery_status": wa_status,
+            },
         )
         return {
             "admission": updated_adm,
             "student_id": student_id,
             "password": password,
+            "whatsapp_delivery_status": wa_status,
+            "whatsapp_url": wa_url,
         }
 
     def reject_admission(
