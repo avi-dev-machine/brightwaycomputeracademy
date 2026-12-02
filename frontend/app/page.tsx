@@ -18,7 +18,7 @@ import { ACADEMY_CONTACT, BRIGHTWAY_PROGRAMS } from "@/lib/content";
 export const rgycsmCourses = BRIGHTWAY_PROGRAMS;
 
 /**
- * Flagship Marketing Website for Brightway Computer Academy ("Where Code Becomes Craft").
+ * Flagship Marketing Website for Brightway Computer Education ("Where Code Becomes Craft").
  */
 export default function HomePage() {
   return (

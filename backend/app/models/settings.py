@@ -16,7 +16,7 @@ class SettingKey(StrEnum):
 
 
 class AcademySettings(BaseModel):
-    name: str = Field(default="Brightway Computer Academy", min_length=1, max_length=120)
+    name: str = Field(default="Brightway Computer Education", min_length=1, max_length=120)
     address: str = Field(default="", max_length=300)
     phone: str = Field(default="", max_length=40)
     email: str = Field(default="", max_length=254)

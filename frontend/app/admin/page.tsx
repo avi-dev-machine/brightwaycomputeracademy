@@ -1023,7 +1023,7 @@ export default function AdminDashboardPage() {
                       onChange={(e) => setNewCourseName(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
                     >
-                      <option value="">— Select Class (I – XII) —</option>
+                      <option value="">— Select Class (I – XII) / Professional —</option>
                       {[
                         "I",
                         "II",
@@ -1042,6 +1042,7 @@ export default function AdminDashboardPage() {
                           Class {rc}
                         </option>
                       ))}
+                      <option value="Professional">Professional</option>
                     </select>
                   </div>
                 )}

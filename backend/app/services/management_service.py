@@ -229,6 +229,28 @@ class ManagementService:
         )
         return [self._format_admin_doc(r) for r in rows]
 
+    def _sync_admins_to_bundled_seed(self) -> None:
+        """Persist current `admins` collection into bundled seed_data.json so newly created
+        Fee Admins and password/status updates survive restarts and are never purged.
+        """
+        try:
+            import json
+            from pathlib import Path
+
+            seed_path = Path(__file__).resolve().parents[1] / "db" / "seed_data.json"
+            if seed_path.exists():
+                raw = json.loads(seed_path.read_text(encoding="utf-8"))
+                live_admins = list(self._db["admins"].find({}, {"_id": 0}))
+                for a in live_admins:
+                    if isinstance(a.get("created_at"), datetime):
+                        a["created_at"] = a["created_at"].isoformat()
+                    if isinstance(a.get("updated_at"), datetime):
+                        a["updated_at"] = a["updated_at"].isoformat()
+                raw["admins"] = live_admins
+                seed_path.write_text(json.dumps(raw), encoding="utf-8")
+        except Exception:
+            pass
+
     def create_admin(
         self, actor: CurrentUser, payload: dict[str, Any]
     ) -> dict[str, Any]:
@@ -276,6 +298,7 @@ class ManagementService:
                 f"An administrator with Admin ID '{admin_id}' or email '{email}' already exists."
             )
 
+        now_dt = datetime.now(tz=UTC)
         new_doc = {
             "id": str(uuid4()),
             "admin_id": admin_id,
@@ -287,14 +310,18 @@ class ManagementService:
             "password_hash": hash_password(password),
             "role": role_str,
             "active": True,
-            "created_at": datetime.now(tz=UTC),
+            "permanent": True,
+            "protected_from_reset": True,
+            "created_at": now_dt,
+            "updated_at": now_dt.isoformat(),
         }
         self._db["admins"].insert_one(new_doc)
+        self._sync_admins_to_bundled_seed()
         self.log_activity(
             actor,
             "CREATE_FEE_ADMIN",
             f"{full_name} ({admin_id})",
-            {"email": email, "role": role_str},
+            {"email": email, "role": role_str, "permanent": True},
         )
         return self._format_admin_doc(new_doc)
 
@@ -442,10 +469,12 @@ class ManagementService:
                     else "BWADMIN",
                     "email": new_email,
                     "contact_number": new_contact,
+                    "updated_at": datetime.now(tz=UTC).isoformat(),
                 }
             },
             return_document=ReturnDocument.AFTER,
         )
+        self._sync_admins_to_bundled_seed()
         self.log_activity(
             actor,
             "UPDATE_FEE_ADMIN",
@@ -467,9 +496,15 @@ class ManagementService:
             raise ValidationError("Primary Super Admin account cannot be deactivated.")
         updated = self._db["admins"].find_one_and_update(
             {"id": str(target["id"])},
-            {"$set": {"active": bool(active)}},
+            {
+                "$set": {
+                    "active": bool(active),
+                    "updated_at": datetime.now(tz=UTC).isoformat(),
+                }
+            },
             return_document=ReturnDocument.AFTER,
         )
+        self._sync_admins_to_bundled_seed()
         self.log_activity(
             actor,
             "SET_ADMIN_STATUS",
@@ -481,6 +516,7 @@ class ManagementService:
     def delete_admin(self, actor: CurrentUser, admin_identifier: str) -> dict[str, Any]:
         """Permanently remove a Fee Admin's login account from `admins` while keeping all
         historical invoices, payments, absence records, and audit logs 100% intact.
+        Strictly restricted to SUPER_ADMIN role.
         """
         assert_super_admin(actor)
         target = self._find_target_admin(admin_identifier)
@@ -492,6 +528,7 @@ class ManagementService:
                 "Primary Super Admin account (BWADMIN) or your own active account cannot be deleted."
             )
         self._db["admins"].delete_one({"id": str(target["id"])})
+        self._sync_admins_to_bundled_seed()
         adm_code = target.get("admin_id") or target.get("username")
         self.log_activity(
             actor,
@@ -2075,7 +2112,7 @@ class ManagementService:
         wa_message = (
             f"BRIGHTWAY COMPUTER EDUCATION — Admission Confirmed!\n\n"
             f"Dear {name},\n"
-            f"Congratulations! Your admission to Brightway Computer Academy has been approved.\n\n"
+            f"Congratulations! Your admission to Brightway Computer Education has been approved.\n\n"
             f"• Student ID: {student_id}\n"
             f"• Course: {adm.get('course_name') or form_cat}\n"
             f"• Monthly Fee: Rs. {monthly_fee:.0f}\n"

@@ -48,19 +48,20 @@ export default function OnlineAdmissionPage() {
   // 2. "NON-CERT" -> Brightway Computer Education Admission Form (gemini-code-1795701982077.html)
   const [formType, setFormType] = useState<"CERT" | "NON-CERT">("CERT");
 
-  // Shared & Form-Specific Fields
-  const COURSE_APPLIED_OPTIONS = [
-    "Certificate",
+  // NON-CERT Form Course Applied For options (no Certificate; includes Professional)
+  const NON_CERT_COURSE_OPTIONS = [
     "Non-Certificate",
     "School Course",
     "College Course",
+    "Professional",
   ] as const;
 
   const [ascCentreName, setAscCentreName] = useState(
     "BRIGHTWAY COMPUTER EDU"
   );
   const [ascCentreCode, setAscCentreCode] = useState("WB-631");
-  const [courseName, setCourseName] = useState<string>("Certificate");
+  const [certCourseName, setCertCourseName] = useState<string>("");
+  const [courseName, setCourseName] = useState<string>("Non-Certificate");
   const [courseCode, setCourseCode] = useState("RG-01");
   const [admissionDate, setAdmissionDate] = useState(
     new Date().toISOString().slice(0, 10)
@@ -132,12 +133,29 @@ export default function OnlineAdmissionPage() {
       return;
     }
 
+    if (formType === "CERT" && !certCourseName.trim()) {
+      toast({
+        type: "error",
+        title: "Course Name Required",
+        description:
+          "Please enter the Course Name for your Certified Course application.",
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const qualSummary =
         formType === "NON-CERT" && (board1 || school1 || yearClass1)
           ? `${board1} | ${school1} | ${yearClass1}`
           : qualification;
+
+      const resolvedCourseCategory =
+        formType === "CERT" ? "Certified" : formType;
+      const resolvedCourseName =
+        formType === "CERT"
+          ? certCourseName.trim().toUpperCase()
+          : courseName.trim();
 
       const res = await fetch("/api/backend/v1/admissions/submit", {
         method: "POST",
@@ -159,8 +177,8 @@ export default function OnlineAdmissionPage() {
           address: address.trim().toUpperCase(),
           district: district.trim().toUpperCase(),
           pin_code: pinCode.trim(),
-          course: formType,
-          course_name: courseName.trim(),
+          course: resolvedCourseCategory,
+          course_name: resolvedCourseName,
           course_code: courseCode.trim().toUpperCase(),
           asc_centre_name: ascCentreName.trim().toUpperCase(),
           asc_centre_code: ascCentreCode.trim().toUpperCase(),
@@ -178,7 +196,7 @@ export default function OnlineAdmissionPage() {
         application_number: json.data.application_number,
         student_name: json.data.student_name,
         form_type: formType,
-        course_name: courseName,
+        course_name: resolvedCourseName,
       });
       toast({
         type: "success",
@@ -223,7 +241,6 @@ export default function OnlineAdmissionPage() {
                 type="button"
                 onClick={() => {
                   setFormType("CERT");
-                  setCourseName("Certificate");
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-extrabold transition-all cursor-pointer ${
                   formType === "CERT"
@@ -238,7 +255,13 @@ export default function OnlineAdmissionPage() {
                 type="button"
                 onClick={() => {
                   setFormType("NON-CERT");
-                  setCourseName("Non-Certificate");
+                  if (
+                    !NON_CERT_COURSE_OPTIONS.includes(
+                      courseName as (typeof NON_CERT_COURSE_OPTIONS)[number]
+                    )
+                  ) {
+                    setCourseName("Non-Certificate");
+                  }
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-extrabold transition-all cursor-pointer ${
                   formType === "NON-CERT"
@@ -432,34 +455,30 @@ export default function OnlineAdmissionPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="font-bold block mb-1">
-                        Course Applied For *
+                        Course Category
                       </label>
-                      <select
-                        required
-                        value={courseName}
-                        onChange={(e) => setCourseName(e.target.value)}
-                        className="w-full border border-slate-800 bg-white px-2.5 py-1.5 font-bold text-slate-900"
-                      >
-                        {COURSE_APPLIED_OPTIONS.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="w-full border border-slate-800 bg-red-50/70 px-2.5 py-1.5 font-mono font-extrabold text-[#b51f24] select-none">
+                        Certified
+                      </div>
+                      <input type="hidden" name="course_category" value="Certified" />
                     </div>
                     <div>
-                      <label className="font-bold block mb-1">Course Code</label>
+                      <label className="font-bold block mb-1 text-[#b51f24]">
+                        COURSE NAME *
+                      </label>
                       <input
                         type="text"
-                        value={courseCode}
+                        required
+                        value={certCourseName}
                         onChange={(e) =>
-                          setCourseCode(e.target.value.toUpperCase())
+                          setCertCourseName(e.target.value.toUpperCase())
                         }
+                        placeholder="Enter Course Name"
                         className="w-full border border-slate-800 px-2.5 py-1.5 font-mono font-bold uppercase mb-1"
                       />
                       <CharBoxesDisplay
-                        value={courseCode}
-                        count={7}
+                        value={certCourseName}
+                        count={10}
                         color="#222"
                       />
                     </div>
@@ -1060,7 +1079,7 @@ export default function OnlineAdmissionPage() {
                         onChange={(e) => setCourseName(e.target.value)}
                         className="w-full border border-[#2b3556] bg-white px-2.5 py-1.5 font-bold text-[#16214c]"
                       >
-                        {COURSE_APPLIED_OPTIONS.map((opt) => (
+                        {NON_CERT_COURSE_OPTIONS.map((opt) => (
                           <option key={opt} value={opt}>
                             {opt}
                           </option>

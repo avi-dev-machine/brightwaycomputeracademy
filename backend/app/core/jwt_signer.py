@@ -1,4 +1,4 @@
-"""Local JWT signing and verification for Brightway Computer Academy Portal."""
+"""Local JWT signing and verification for Brightway Computer Education Portal."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Any

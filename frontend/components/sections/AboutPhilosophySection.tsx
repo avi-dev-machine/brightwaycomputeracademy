@@ -36,7 +36,7 @@ export function AboutPhilosophySection() {
                     , never a lecture-hall spectator sport.
                   </>
                 }
-                subtitle="At Brightway Computer Academy, competence is measured by what a student can build, balance, design, diagnose, or defend at a live workstation."
+                subtitle="At Brightway Computer Education, competence is measured by what a student can build, balance, design, diagnose, or defend at a live workstation."
               />
             </ScrollReveal>
           </div>

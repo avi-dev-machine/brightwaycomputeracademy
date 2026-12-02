@@ -222,7 +222,7 @@ export function PublicFooter() {
         {/* Bottom Copyright & Metadata Bar */}
         <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-[#E6EEFB]/60">
           <p>
-            &copy; {new Date().getFullYear()} Brightway Computer Academy
+            &copy; {new Date().getFullYear()} Brightway Computer Education
             (Brightway Computer Education). All rights reserved.
           </p>
           <div className="flex flex-wrap items-center gap-4 font-mono-tech">

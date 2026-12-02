@@ -1,5 +1,5 @@
 /**
- * Centralised marketing content for Brightway Computer Academy (`lib/content.ts`).
+ * Centralised marketing content for Brightway Computer Education (`lib/content.ts`).
  * Strictly uses only the 12 approved diploma courses from Section 5 of the specification.
  * Placeholder values (`TBD`) are explicitly marked where duration/eligibility/syllabus
  * await client sign-off, without fabricating fees or unverified claims.
@@ -358,7 +358,7 @@ export const COURSE_RECOMMENDER_GOALS: CourseGoalRecommendation[] = [
 ];
 
 export const TRUST_STRIP_ITEMS: string[] = [
-  "BRIGHTWAY COMPUTER ACADEMY · KOLKATA",
+  "BRIGHTWAY COMPUTER EDUCATION · KOLKATA",
   "RGYCSM NATIONAL AFFILIATION · ASC CENTRE WB-631",
   "ISO 9001:2015 CERTIFIED INSTITUTION",
   "1 : 1 DEDICATED WORKSTATION LABORATORIES",
@@ -502,7 +502,7 @@ export const FACULTY_MEMBERS = [
     name: "Academic Director & Principal Faculty",
     credentials: "Senior Systems & Computer Applications Educator",
     specialty: "ADCA · ADOAP · Computer Office Management",
-    bio: "Leads curriculum architecture, terminal examination standards, and computerized accounting instruction at Brightway Computer Academy.",
+    bio: "Leads curriculum architecture, terminal examination standards, and computerized accounting instruction at Brightway Computer Education.",
   },
   {
     id: "fac-2",
@@ -625,7 +625,7 @@ export const FAQ_ITEMS = [
 ];
 
 export const ACADEMY_CONTACT = {
-  name: "Brightway Computer Academy",
+  name: "Brightway Computer Education",
   legalSubtitle: "Brightway Computer Education · ASC Centre WB-631",
   tagline: "Where Code Becomes Craft",
   address: "18, Rajdanga Gold Park, Kolkata – 700 107, West Bengal",

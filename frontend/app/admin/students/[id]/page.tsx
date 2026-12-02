@@ -2868,7 +2868,7 @@ export default function SharedStudentProfilePage() {
               <div>
                 <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
                   {editCourse === "NON-CERT"
-                    ? "Class (1–12 in Roman)"
+                    ? "Class (I–XII) / Professional"
                     : "Course Name (Manual Entry)"}
                 </label>
                 {editCourse === "NON-CERT" ? (
@@ -2877,7 +2877,7 @@ export default function SharedStudentProfilePage() {
                     onChange={(e) => setEditCourseName(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
                   >
-                    <option value="">-- Select Class (I – XII) --</option>
+                    <option value="">-- Select Class (I – XII) / Professional --</option>
                     {[
                       "I",
                       "II",
@@ -2896,6 +2896,7 @@ export default function SharedStudentProfilePage() {
                         Class {rom}
                       </option>
                     ))}
+                    <option value="Professional">Professional</option>
                   </select>
                 ) : (
                   <input

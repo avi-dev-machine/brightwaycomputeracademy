@@ -24,7 +24,7 @@ import {
 import type { ProgramIconName } from "@/lib/content";
 
 /**
- * 1. Official Brightway Logo + Serif Wordmark "Brightway" / "COMPUTER ACADEMY"
+ * 1. Official Brightway Logo + Serif Wordmark "Brightway" / "COMPUTER EDUCATION"
  */
 export function BrightwayCrestWordmark({
   dark = false,
@@ -44,7 +44,7 @@ export function BrightwayCrestWordmark({
       >
         <img
           src="/brightway-logo.png"
-          alt="Brightway Computer Academy"
+          alt="Brightway Computer Education"
           className={`${compact ? "h-7 sm:h-8" : "h-8 sm:h-9"} w-auto object-contain`}
         />
       </div>
@@ -63,7 +63,7 @@ export function BrightwayCrestWordmark({
             dark ? "text-[#E8CF7A]" : "text-[#0A1F44]/75"
           }`}
         >
-          COMPUTER ACADEMY
+          COMPUTER EDUCATION
         </span>
       </div>
     </div>

@@ -56,7 +56,7 @@ export function HeroSection() {
 
             <ScrollReveal delayMs={160}>
               <p className="text-base sm:text-[17.5px] text-[#0A1F44]/75 leading-[1.7] max-w-[54ch]">
-                Brightway Computer Academy trains serious learners in computer
+                Brightway Computer Education trains serious learners in computer
                 applications, graphic design and desktop publishing, office
                 management and accounts, chip-level hardware engineering, mobile
                 repair, multimedia, cyber security, and computer teaching.

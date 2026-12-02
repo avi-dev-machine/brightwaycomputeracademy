@@ -98,7 +98,7 @@ export function WhatsAppNoticeDialog({
 
   const previewMessage = `Dear ${student.name},
 
-This is a formal fee reminder from Brightway Computer Academy.
+This is a formal fee reminder from Brightway Computer Education.
 
 • Student ID: ${student.id_no || "Pending"}
 • Course: ${student.course_name || student.legacy_course || "General"}
@@ -107,7 +107,7 @@ This is a formal fee reminder from Brightway Computer Academy.
 ${customNote.trim() ? `\nRemarks: ${customNote.trim()}\n` : ""}
 Kindly settle your outstanding dues at the academy administration desk or via the online student portal.
 
-Brightway Computer Academy`;
+Brightway Computer Education`;
 
   const waLink = `https://wa.me/${directPhone}?text=${encodeURIComponent(previewMessage)}`;
 

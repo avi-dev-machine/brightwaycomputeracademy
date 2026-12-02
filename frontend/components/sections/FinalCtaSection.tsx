@@ -42,7 +42,7 @@ export function FinalCtaSection() {
       : programCode;
 
     const lines = [
-      "*BRIGHTWAY COMPUTER ACADEMY — WEBSITE ENQUIRY*",
+      "*BRIGHTWAY COMPUTER EDUCATION — WEBSITE ENQUIRY*",
       "----------------------------------------",
       `*Name:* ${studentName}`,
       `*Contact No.:* ${studentPhone}`,
@@ -115,7 +115,7 @@ export function FinalCtaSection() {
                   <>
                     Begin your diploma at{" "}
                     <span className="italic font-medium text-[#E8CF7A]">
-                      Brightway Computer Academy.
+                      Brightway Computer Education.
                     </span>
                   </>
                 }

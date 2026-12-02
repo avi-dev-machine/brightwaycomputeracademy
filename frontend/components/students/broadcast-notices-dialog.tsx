@@ -136,7 +136,7 @@ export function BroadcastNoticesDialog({
                 Standard Template Outline
               </p>
               <p>Dear [Student Name],</p>
-              <p>This is a formal fee reminder from Brightway Computer Academy.</p>
+              <p>This is a formal fee reminder from Brightway Computer Education.</p>
               <p>• Student ID: [ID No]</p>
               <p>• Course: [Enrolled Course]</p>
               <p>• Due Period: [Unpaid Months List]</p>

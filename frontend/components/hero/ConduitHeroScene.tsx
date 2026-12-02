@@ -665,7 +665,7 @@ export function conduit(
     "letter-spacing": "3.4",
     opacity: "0.85",
   });
-  subTextEl.textContent = "COMPUTER ACADEMY";
+  subTextEl.textContent = "COMPUTER EDUCATION";
   screenContentGroup.appendChild(subTextEl);
 
   displayGroup.appendChild(screenContentGroup);

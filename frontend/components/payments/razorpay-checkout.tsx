@@ -125,7 +125,7 @@ export function RazorpayCheckoutButton({
         key: orderData.key_id,
         amount: orderData.amount_paise,
         currency: orderData.currency || "INR",
-        name: "Brightway Computer Academy",
+        name: "Brightway Computer Education",
         description:
           orderData.fee_description ||
           `Monthly Fee - ${monthLabel || monthYear}`,

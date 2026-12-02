@@ -179,7 +179,7 @@ export function Preloader() {
           <h2 className="font-cormorant text-3xl sm:text-4xl font-semibold tracking-tight text-white">
             Brightway{" "}
             <span className="italic font-medium text-[#E8CF7A]">
-              Computer Academy
+              Computer Education
             </span>
           </h2>
           <p className="font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.26em] text-blue-200/80">

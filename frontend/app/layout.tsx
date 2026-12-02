@@ -34,12 +34,12 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | Brightway Computer Academy",
+    template: "%s | Brightway Computer Education",
     default:
-      "Brightway Computer Academy — Where Code Becomes Craft",
+      "Brightway Computer Education — Where Code Becomes Craft",
   },
   description:
-    "Brightway Computer Academy offers professional diploma programmes in computer applications, desktop publishing, graphic design, office management & accounts, chip-level hardware engineering, mobile repair, multimedia, cyber security, and computer teaching.",
+    "Brightway Computer Education offers professional diploma programmes in computer applications, desktop publishing, graphic design, office management & accounts, chip-level hardware engineering, mobile repair, multimedia, cyber security, and computer teaching.",
 };
 
 export const viewport: Viewport = {
