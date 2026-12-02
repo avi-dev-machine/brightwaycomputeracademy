@@ -7,6 +7,7 @@ Strictly maintains only the 3 specified collections:
 """
 
 import logging
+import time
 from collections.abc import Generator
 from typing import Annotated, Any
 
@@ -34,10 +35,13 @@ def get_mongo_client(settings: Settings | None = None) -> MongoClient[dict[str, 
         _mongo_client = MongoClient(
             uri,
             tlsCAFile=certifi.where(),
-            serverSelectionTimeoutMS=4000,
-            connectTimeoutMS=4000,
-            socketTimeoutMS=4000,
+            serverSelectionTimeoutMS=15000,
+            connectTimeoutMS=15000,
+            socketTimeoutMS=25000,
+            maxPoolSize=25,
             retryWrites=True,
+            retryReads=True,
+            w="majority",
         )
     return _mongo_client
 
@@ -93,31 +97,65 @@ def ensure_indexes(db: Any) -> None:
 
 
 def get_active_database(settings: Settings | None = None) -> Any:
-    """Return the connected MongoDB Atlas database, or the in-process JSON document store
-    if MongoDB Atlas TLS handshake is blocked by dynamic IP changes.
+    """Return the connected MongoDB Atlas database (with 3 retries on cold start).
+
+    In production (`app_env == "production"`), NEVER silently fall back to an ephemeral
+    local JSON file (which Render wipes on sleep/redeploy). Local development retains
+    the in-process JSON fallback when Atlas is unreachable.
     """
-    global _active_db
+    global _active_db, _mongo_client
     if _active_db is not None:
         return _active_db
 
     resolved = settings or get_settings()
     db_name = resolved.mongodb_db_name or "brightway"
-    try:
-        client = get_mongo_client(resolved)
-        atlas_db = client[db_name]
-        ensure_indexes(atlas_db)
-        _active_db = atlas_db
-        logger.info("Connected to MongoDB Atlas database '%s'.", db_name)
-        return _active_db
-    except Exception as exc:
-        fallback_path = BACKEND_DIR / ".storage" / "brightway_db.json"
-        logger.warning(
-            "MongoDB Atlas unreachable (%s). Using zero-subprocess in-process document store at %s.",
-            exc.__class__.__name__,
-            fallback_path,
-        )
-        _active_db = InProcessMongoDatabase(fallback_path, name=db_name)
-        return _active_db
+    is_production = str(resolved.app_env or "").strip().lower() == "production"
+
+    last_exc: Exception | None = None
+    for attempt in range(1, 4):
+        try:
+            client = get_mongo_client(resolved)
+            client.admin.command("ping")
+            atlas_db = client[db_name]
+            ensure_indexes(atlas_db)
+            _active_db = atlas_db
+            logger.info(
+                "Connected to MongoDB Atlas database '%s' (attempt %d, w=majority).",
+                db_name,
+                attempt,
+            )
+            return _active_db
+        except Exception as exc:
+            last_exc = exc
+            if _mongo_client is not None:
+                try:
+                    _mongo_client.close()
+                except Exception:
+                    pass
+                _mongo_client = None
+            logger.warning(
+                "MongoDB Atlas connection attempt %d/3 failed (%s: %s).",
+                attempt,
+                exc.__class__.__name__,
+                exc,
+            )
+            if attempt < 3:
+                time.sleep(0.5 * attempt)
+
+    if is_production:
+        raise RuntimeError(
+            f"MongoDB Atlas is unreachable in production after 3 attempts ({last_exc}). "
+            "Refusing to fall back to ephemeral disk storage to prevent data loss."
+        ) from last_exc
+
+    fallback_path = BACKEND_DIR / ".storage" / "brightway_db.json"
+    logger.warning(
+        "MongoDB Atlas unreachable in local dev (%s). Using local JSON document store at %s.",
+        last_exc.__class__.__name__ if last_exc else "UnknownError",
+        fallback_path,
+    )
+    _active_db = InProcessMongoDatabase(fallback_path, name=db_name)
+    return _active_db
 
 
 def _deduplicate_admins(db: Any) -> None:
@@ -241,87 +279,24 @@ def init_pool(settings: Settings | None = None) -> Any:
                 fa_updates["password_hash"] = hash_password("Brightway@Fees2026!")
             db["admins"].update_one({"id": str(fa_doc["id"])}, {"$set": fa_updates})
 
-        # One-time clean-slate reset for December 2026 fee collection start:
-        # Takes a backup of pre-reset financial collections, removes all legacy/CSV dummy fee data,
-        # initializes all fee numbers to 0, and preserves students, admins, settings, and invoice counter.
-        reset_marker = db["system_settings"].find_one(
-            {"id": "clean_slate_dec_2026_v3"}
+        # DATABASE PERMANENCE LOCK:
+        # All destructive auto-reset / collection drop migrations are permanently disabled.
+        # Existing fee_payments, daily_collection_logs, students, photos, admins, and
+        # invoice_counters are strictly preserved across every restart and deployment.
+        db["system_settings"].update_one(
+            {"id": "database_permanence_lock"},
+            {
+                "$set": {
+                    "id": "database_permanence_lock",
+                    "locked": True,
+                    "auto_reset_disabled": True,
+                    "updated_at": datetime.now(tz=UTC).isoformat(),
+                }
+            },
+            upsert=True,
         )
-        if not reset_marker or not reset_marker.get("applied"):
-            try:
-                import json
-                from pathlib import Path
-                backup_dir = Path(__file__).resolve().parents[2] / ".storage" / "backups"
-                backup_dir.mkdir(parents=True, exist_ok=True)
-                backup_path = backup_dir / "pre_dec_2026_reset_backup.json"
-                if not backup_path.exists():
-                    snapshot = {
-                        "backed_up_at": datetime.now(tz=UTC).isoformat(),
-                        "fee_payments_count": db["fee_payments"].count_documents({}),
-                        "fee_payments": list(db["fee_payments"].find({}, {"_id": 0, "receipt_pdf_base64": 0})),
-                        "expenses": list(db["expenses"].find({}, {"_id": 0})),
-                        "other_incomes": list(db["other_incomes"].find({}, {"_id": 0})),
-                    }
-                    backup_path.write_text(json.dumps(snapshot, default=str), encoding="utf-8")
-            except Exception as exc:
-                logger.warning("Pre-reset backup snapshot skipped: %s", exc)
 
-            active_m = get_active_month()
-            db["fee_payments"].drop()
-            db["expenses"].drop()
-            db["other_incomes"].drop()
-            db["monthly_absences"].drop()
-            db["payment_date_audits"].drop()
-            db["whatsapp_logs"].drop()
-            db["notification_logs"].drop()
-            db["payment_corrections"].drop()
-
-            db["students"].update_many(
-                {},
-                {
-                    "$set": {
-                        "fee_status": "UNPAID",
-                        "month": active_m,
-                        "admission_date": "2026-12-01",
-                    }
-                },
-            )
-            db["invoice_counters"].update_one(
-                {"id": "global_invoice_seq"},
-                {
-                    "$set": {
-                        "id": "global_invoice_seq",
-                        "series": "A",
-                        "sequence": 69000,
-                        "updated_at": datetime.now(tz=UTC).isoformat(),
-                    }
-                },
-                upsert=True,
-            )
-            db["system_settings"].update_one(
-                {"id": "global_settings"},
-                {
-                    "$set": {
-                        "cashflow_dec_2026_opening_balance": 0.0,
-                        "cashflow_opening_balance_notes": "Initialised at 0 for December 2026 start",
-                        "updated_at": datetime.now(tz=UTC).isoformat(),
-                    }
-                },
-                upsert=True,
-            )
-            db["system_settings"].update_one(
-                {"id": "clean_slate_dec_2026_v3"},
-                {
-                    "$set": {
-                        "id": "clean_slate_dec_2026_v3",
-                        "applied": True,
-                        "applied_at": datetime.now(tz=UTC).isoformat(),
-                    }
-                },
-                upsert=True,
-            )
-
-        # Ensure global invoice counter exists and is at least baseline sequence 69000 (first bill = A69001)
+        # Ensure global invoice counter exists ONLY if missing (never lower or reset an existing sequence)
         inv_counter = db["invoice_counters"].find_one({"id": "global_invoice_seq"})
         if not inv_counter:
             db["invoice_counters"].insert_one(
@@ -332,26 +307,6 @@ def init_pool(settings: Settings | None = None) -> Any:
                     "updated_at": datetime.now(tz=UTC).isoformat(),
                 }
             )
-        elif (
-            str(inv_counter.get("series") or "A").upper() == "A"
-            and int(inv_counter.get("sequence") or 0) < 69000
-        ):
-            db["invoice_counters"].update_one(
-                {"id": "global_invoice_seq"},
-                {
-                    "$set": {
-                        "series": "A",
-                        "sequence": 69000,
-                        "updated_at": datetime.now(tz=UTC).isoformat(),
-                    }
-                },
-            )
-
-        # Ensure course_name starts blank for existing students where it was defaulted to CERT/NON-CERT
-        db["students"].update_many(
-            {"course_name": {"$in": ["CERT", "NON-CERT", "GENERAL"]}},
-            {"$set": {"course_name": ""}},
-        )
     except Exception as exc:
         logger.warning("Auto-seed check warning: %s", exc)
     return db

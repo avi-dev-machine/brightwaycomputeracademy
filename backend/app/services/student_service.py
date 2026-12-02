@@ -984,6 +984,9 @@ class StudentService:
             else (str(payload.get("status", "ACTIVE")).upper() != "INACTIVE")
         )
         photo_url = payload.get("photo_data_url") or payload.get("photo_url")
+        photo_b64 = None
+        if isinstance(photo_url, str) and photo_url.startswith("data:image/") and "," in photo_url:
+            photo_b64 = photo_url.split(",", 1)[1]
 
         if student_id:
             dup = self._db["students"].find_one({"student_id": student_id})
@@ -1023,6 +1026,7 @@ class StudentService:
             "fee_status": fee_status,
             "month": active_month,
             "photo_url": photo_url,
+            "photo_b64": photo_b64,
             "active": is_active,
             "status": "ACTIVE" if is_active else "INACTIVE",
             "created_at": datetime.now(tz=UTC),
@@ -1129,8 +1133,13 @@ class StudentService:
             is_active = existing_active
 
         photo_url = existing.get("photo_url")
+        photo_b64 = existing.get("photo_b64")
         if payload.get("photo_data_url") or payload.get("photo_url"):
-            photo_url = payload.get("photo_data_url") or payload.get("photo_url")
+            incoming_photo = str(payload.get("photo_data_url") or payload.get("photo_url") or "").strip()
+            if incoming_photo:
+                photo_url = incoming_photo
+                if incoming_photo.startswith("data:image/") and "," in incoming_photo:
+                    photo_b64 = incoming_photo.split(",", 1)[1]
 
         existing_pwd = existing.get("password") or ""
         if "password" in payload and str(payload.get("password") or "").strip():
@@ -1188,6 +1197,7 @@ class StudentService:
                         "monthly_fee": monthly_fee,
                         "month": active_month,
                         "photo_url": photo_url,
+                        "photo_b64": photo_b64,
                         "active": is_active,
                         "status": "ACTIVE" if is_active else "INACTIVE",
                         **extra_updates,
