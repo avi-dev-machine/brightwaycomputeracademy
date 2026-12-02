@@ -39,6 +39,7 @@ export function PublicHeader() {
   const [scrolled, setScrolled] = useState(false);
   const [hiddenOnScroll, setHiddenOnScroll] = useState(false);
   const lastScrollY = useRef(0);
+  const adminMenuRef = useRef<HTMLDivElement | null>(null);
 
   const pathname = usePathname();
   const { isAuthenticated, role } = useAuth();
@@ -48,6 +49,29 @@ export function PublicHeader() {
     setMobileMenuOpen(false);
     setAdminMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!adminMenuOpen) return;
+    const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
+      if (
+        adminMenuRef.current &&
+        !adminMenuRef.current.contains(e.target as Node)
+      ) {
+        setAdminMenuOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAdminMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("touchstart", handleOutsideClick);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("touchstart", handleOutsideClick);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [adminMenuOpen]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -158,27 +182,32 @@ export function PublicHeader() {
                 </span>
               </Link>
 
-              {/* 2. Separate Admin Portal Button (Contains Fee Admin Login & Super Admin Login buttons; always asks for password) */}
-              <div
-                className="relative hidden sm:block"
-                onMouseEnter={() => setAdminMenuOpen(true)}
-                onMouseLeave={() => setAdminMenuOpen(false)}
-              >
+              {/* 2. Separate Admin Portal Button (Click-controlled dropdown — stays open smoothly until clicked outside or a link is chosen) */}
+              <div ref={adminMenuRef} className="relative hidden sm:block">
                 <button
                   type="button"
                   onClick={() => setAdminMenuOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E8CF7A]/45 bg-[#050F24]/70 hover:bg-[#050F24] backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-all whitespace-nowrap cursor-pointer"
+                  aria-expanded={adminMenuOpen}
+                  aria-haspopup="menu"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E8CF7A]/45 bg-[#050F24]/75 hover:bg-[#050F24] backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-all whitespace-nowrap cursor-pointer"
                 >
                   <ShieldCheck
                     className="h-3.5 w-3.5 text-[#E8CF7A]"
                     strokeWidth={1.5}
                   />
                   <span>Admin Portal</span>
-                  <ChevronDown className="h-3.5 w-3.5 text-[#E8CF7A]" />
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-[#E8CF7A] transition-transform duration-200 ${
+                      adminMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
 
                 {adminMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white p-2.5 shadow-[0_20px_50px_rgba(10,31,68,0.22)] border border-[#C9A227]/35 z-50 space-y-1.5">
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-white p-2.5 shadow-[0_20px_50px_rgba(10,31,68,0.22)] border border-[#C9A227]/35 z-50 space-y-1.5"
+                  >
                     <p className="px-2.5 py-1 font-mono-tech text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C9A227]">
                       SELECT ADMIN PORTAL (PASSWORD REQUIRED)
                     </p>
