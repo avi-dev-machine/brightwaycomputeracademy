@@ -34,6 +34,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/components/ui/toast";
 import { CardSkeleton } from "@/components/ui/skeleton";
 import { CameraPhotoCapture } from "@/components/ui/camera-photo-capture";
+import { StudentIdCardGenerator } from "@/components/id-card/student-id-card-generator";
 
 interface MonthlyLedgerEntry {
   month_year: string;
@@ -343,6 +344,8 @@ export default function SharedStudentProfilePage() {
   const [editQualification, setEditQualification] = useState("");
   const [editPhotoDataUrl, setEditPhotoDataUrl] = useState<string | null>(null);
   const [isSavingStudent, setIsSavingStudent] = useState(false);
+  const [photoVersion, setPhotoVersion] = useState<number>(() => Date.now());
+  const [showIdCardModal, setShowIdCardModal] = useState(false);
 
   const {
     data: student,
@@ -804,6 +807,7 @@ export default function SharedStudentProfilePage() {
         description: `Saved updated profile details for ${editName}.`,
       });
       setShowEditStudentModal(false);
+      setPhotoVersion(Date.now());
       refreshProfile();
     } catch (err) {
       toast({
@@ -931,8 +935,8 @@ export default function SharedStudentProfilePage() {
             <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-xl border-2 border-[#1E3A8A] bg-slate-100 shadow-xs">
               <img
                 src={`/api/backend/v1/students/${encodeURIComponent(
-                  student.student_id || student.id
-                )}/photo`}
+                  student.id
+                )}/photo?v=${photoVersion}`}
                 alt={student.name}
                 className="h-full w-full object-cover"
               />
@@ -1230,9 +1234,17 @@ export default function SharedStudentProfilePage() {
               </h2>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowIdCardModal(true)}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#1E3A8A] hover:bg-[#2563EB] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+              >
+                <IdCard className="h-3.5 w-3.5 text-[#FBBF24]" />
+                <span>ID Card &amp; Photo</span>
+              </button>
               <a
                 href={`/api/backend/v1/students/${encodeURIComponent(
-                  student.student_id || student.id
+                  student.id
                 )}/id-card.pdf`}
                 download={`Brightway-ID-${student.student_id || student.id}.pdf`}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-[#1E3A8A]"
@@ -3038,18 +3050,32 @@ export default function SharedStudentProfilePage() {
                 <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
                   Update Photo (Camera or File)
                 </label>
-                <CameraPhotoCapture
-                  compact
-                  onFileSelected={(file) => {
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      if (typeof reader.result === "string") {
-                        setEditPhotoDataUrl(reader.result);
-                      }
-                    };
-                    reader.readAsDataURL(file);
-                  }}
-                />
+                <div className="flex items-center gap-2.5">
+                  {editPhotoDataUrl && (
+                    <img
+                      src={editPhotoDataUrl}
+                      alt="Selected preview"
+                      className="h-11 w-9 rounded-lg object-cover border border-emerald-500 shrink-0"
+                    />
+                  )}
+                  <CameraPhotoCapture
+                    compact
+                    onFileSelected={(file) => {
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === "string") {
+                          setEditPhotoDataUrl(reader.result);
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </div>
+                {editPhotoDataUrl && (
+                  <p className="mt-1 text-[10px] font-bold text-emerald-700">
+                    New photo ready — click Save Registration Changes to apply.
+                  </p>
+                )}
               </div>
               <div className="sm:col-span-3">
                 <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
@@ -3086,6 +3112,41 @@ export default function SharedStudentProfilePage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {/* MODAL 7: Digital ID Card & Direct Photo Upload */}
+      {showIdCardModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowIdCardModal(false);
+          }}
+        >
+          <div className="w-full max-w-3xl relative my-auto">
+            <button
+              type="button"
+              onClick={() => setShowIdCardModal(false)}
+              className="absolute right-4 top-4 z-10 rounded-xl bg-slate-100 hover:bg-slate-200 p-1.5 text-slate-600 cursor-pointer"
+              aria-label="Close ID Card modal"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <StudentIdCardGenerator
+              studentId={student.student_id || student.id}
+              studentUuid={student.id}
+              name={student.name}
+              batch={student.course_name || student.course || student.batch}
+              contactNumber={student.contact_number}
+              monthlyFee={student.monthly_fee}
+              admissionDate={student.admission_date || "2026-01-10"}
+              photoUrl={`/api/v1/students/${encodeURIComponent(student.id)}/photo?v=${photoVersion}`}
+              allowPhotoUpload={true}
+              onPhotoUploaded={() => {
+                setPhotoVersion(Date.now());
+                refreshProfile();
+              }}
+            />
+          </div>
         </div>
       )}
     </div>

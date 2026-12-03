@@ -104,9 +104,30 @@ def verify_student_credential(
     ):
         return True
 
-    # Also check passcode derived from contact number's last 4 digits (first 3 letters of name + last 4 of contact)
-    if contact_number:
-        contact_passcode = generate_student_passcode(name, "", contact_number)
+    # For student IDs with fewer than 4 digits (e.g. BW-ADOAP-001 -> digits="001"),
+    # accept both prefix+digits (ABH001) and prefix+zero-padded-4-digits (ABH0001)
+    # in addition to the legacy prefix+last4chars (ABH-001).
+    clean_name = re.sub(r"[^A-Za-z]", "", name or "").upper()
+    prefix = (
+        clean_name[:3] if len(clean_name) >= 3 else clean_name.ljust(3, "X")
+    ).upper()
+    id_digits = re.sub(r"[^0-9]", "", student_id or "")
+    if id_digits:
+        alt_passcodes = {
+            f"{prefix}{id_digits[-4:]}",
+            f"{prefix}{id_digits[-4:].rjust(4, '0')}",
+        }
+        cand_upper = candidate.upper().encode("utf-8")
+        for alt in alt_passcodes:
+            if hmac.compare_digest(cand_upper, alt.encode("utf-8")):
+                return True
+
+    # Also check passcode derived from contact/whatsapp/guardian number's last 4 digits
+    all_phones = _extract_valid_ten_digit_phones(
+        contact_number, *(extra_contacts or [])
+    )
+    for phone10 in all_phones:
+        contact_passcode = f"{prefix}{phone10[-4:]}"
         if hmac.compare_digest(
             candidate.upper().encode("utf-8"), contact_passcode.encode("utf-8")
         ):
@@ -116,9 +137,6 @@ def verify_student_credential(
     clean_candidate = re.sub(r"[^0-9]", "", candidate)
     if len(clean_candidate) >= 10:
         cand10 = clean_candidate[-10:]
-        all_phones = _extract_valid_ten_digit_phones(
-            contact_number, *(extra_contacts or [])
-        )
         for phone10 in all_phones:
             if hmac.compare_digest(phone10.encode("utf-8"), cand10.encode("utf-8")):
                 return True

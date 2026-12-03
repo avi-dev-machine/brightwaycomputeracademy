@@ -35,7 +35,8 @@ export default function StudentProfilePage() {
   return (
     <div className="space-y-6">
       <StudentIdCardGenerator
-        studentId={student.student_id}
+        studentId={student.student_id || student.id}
+        studentUuid={student.id}
         name={student.name}
         batch={student.course || student.batch}
         contactNumber={student.contact_number}

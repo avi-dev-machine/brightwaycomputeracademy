@@ -308,6 +308,11 @@ class AuthService:
                 {"student_id": {"$regex": f"^{re.escape(compact_id)}$", "$options": "i"}}
             )
         )
+        if student_row is None and compact_id and len(compact_id) <= 32:
+            flex_pattern = "^" + r"[\s\-]*".join(re.escape(ch) for ch in compact_id) + "$"
+            student_row = self._db["students"].find_one(
+                {"student_id": {"$regex": flex_pattern, "$options": "i"}}
+            )
 
         # Fallback: if the student entered their 10-digit registered contact number as identifier
         if student_row is None:
@@ -384,6 +389,12 @@ class AuthService:
             role=Role.STUDENT.value,
             identifier=student_code,
         )
+        raw_photo_url = student_row.get("photo_url")
+        safe_photo_url = (
+            f"/api/v1/students/{student_code}/photo"
+            if isinstance(raw_photo_url, str) and raw_photo_url.startswith("data:")
+            else raw_photo_url
+        )
         me = MeOut(
             user_id=student_uuid,
             email=None,
@@ -399,7 +410,7 @@ class AuthService:
             monthly_fee=float(student_row.get("monthly_fee", 600)),
             fee_status=fee_status,
             month=active_month,
-            photo_url=student_row.get("photo_url"),
+            photo_url=safe_photo_url,
         )
         return TokenOut(
             access_token=access_token,
@@ -460,6 +471,12 @@ class AuthService:
             }
         )
         fee_status = str(fp.get("status")) if fp and fp.get("status") else "UNPAID"
+        raw_photo_url = student_row.get("photo_url")
+        safe_photo_url = (
+            f"/api/v1/students/{student_code}/photo"
+            if isinstance(raw_photo_url, str) and raw_photo_url.startswith("data:")
+            else raw_photo_url
+        )
         me = MeOut(
             user_id=student_uuid,
             email=None,
@@ -475,7 +492,7 @@ class AuthService:
             monthly_fee=float(student_row.get("monthly_fee", 600)),
             fee_status=fee_status,
             month=active_month,
-            photo_url=student_row.get("photo_url"),
+            photo_url=safe_photo_url,
         )
         return TokenOut(
             access_token=new_token,

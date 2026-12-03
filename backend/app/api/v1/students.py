@@ -209,7 +209,7 @@ def get_student_photo(student_id: str, container: ContainerDep) -> Response:
     return Response(
         content=raw_bytes,
         media_type=media_type,
-        headers={"Cache-Control": "public, max-age=60"},
+        headers={"Cache-Control": "no-cache, must-revalidate"},
     )
 
 

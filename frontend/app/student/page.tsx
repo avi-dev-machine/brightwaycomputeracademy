@@ -315,7 +315,8 @@ export default function StudentDashboardPage() {
 
       {/* Digital Student ID Card (View-Only + PDF/PNG Download) */}
       <StudentIdCardGenerator
-        studentId={student.student_id}
+        studentId={student.student_id || student.id}
+        studentUuid={student.id}
         name={student.name}
         batch={courseName}
         contactNumber={student.contact_number}

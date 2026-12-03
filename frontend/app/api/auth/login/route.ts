@@ -13,7 +13,25 @@ export async function POST(request: Request) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      cache: "no-store",
     });
+
+    const contentType = loginRes.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: "BACKEND_UNAVAILABLE",
+            message:
+              loginRes.status >= 500
+                ? "Server is starting up. Please wait 5 seconds and click Sign In again."
+                : "Unexpected response from authentication server. Please retry.",
+          },
+        },
+        { status: loginRes.status >= 500 ? 503 : 502 },
+      );
+    }
 
     const loginJson = await loginRes.json();
     if (!loginRes.ok || !loginJson.success) {

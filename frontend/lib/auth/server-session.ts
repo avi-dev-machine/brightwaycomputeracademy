@@ -31,9 +31,25 @@ function isJwtFresh(token: string, bufferSeconds = 60): boolean {
   }
 }
 
+function sanitizeUserForCookie(user: MeOut): MeOut {
+  if (
+    user.photo_url &&
+    (user.photo_url.startsWith("data:") || user.photo_url.length > 300)
+  ) {
+    return {
+      ...user,
+      photo_url: user.student_code
+        ? `/api/v1/students/${encodeURIComponent(user.student_code)}/photo`
+        : null,
+    };
+  }
+  return user;
+}
+
 export async function setAuthCookies(tokens: TokenOut, user: MeOut): Promise<void> {
   const cookieStore = await cookies();
   const maxAge = tokens.expires_in && tokens.expires_in > 3600 ? tokens.expires_in : DEFAULT_ACCESS_MAX_AGE;
+  const safeUser = sanitizeUserForCookie(user);
 
   cookieStore.set(ACCESS_TOKEN_COOKIE, tokens.access_token, {
     httpOnly: true,
@@ -55,7 +71,7 @@ export async function setAuthCookies(tokens: TokenOut, user: MeOut): Promise<voi
   }
 
   // Strictly httpOnly to prevent client-side cookie/role tampering
-  cookieStore.set(USER_COOKIE, JSON.stringify(user), {
+  cookieStore.set(USER_COOKIE, JSON.stringify(safeUser), {
     httpOnly: true,
     secure: IS_PROD,
     sameSite: "lax",
@@ -125,7 +141,7 @@ export async function refreshAccessToken(candidateToken?: string): Promise<strin
         });
       }
       if (tokens.user) {
-        cookieStore.set(USER_COOKIE, JSON.stringify(tokens.user), {
+        cookieStore.set(USER_COOKIE, JSON.stringify(sanitizeUserForCookie(tokens.user)), {
           httpOnly: true,
           secure: IS_PROD,
           sameSite: "lax",

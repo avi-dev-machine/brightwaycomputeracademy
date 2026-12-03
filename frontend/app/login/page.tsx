@@ -83,6 +83,7 @@ function StudentLoginForm() {
         expected_role: "STUDENT",
       });
 
+      router.refresh();
       if (user.role === "SUPER_ADMIN") {
         router.push("/admin");
         return;

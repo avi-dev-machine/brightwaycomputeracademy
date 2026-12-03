@@ -14,6 +14,7 @@ import { CameraPhotoCapture } from "@/components/ui/camera-photo-capture";
 
 interface StudentIdCardGeneratorProps {
   studentId: string;
+  studentUuid?: string;
   name: string;
   batch: string;
   contactNumber: string;
@@ -26,10 +27,30 @@ interface StudentIdCardGeneratorProps {
   onPhotoUploaded?: (newPhotoUrl: string) => void;
 }
 
-const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB strict limit
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB ceiling (CameraPhotoCapture compresses to ~100KB)
+
+function resolvePhotoSrc(
+  photoUrl: string | null | undefined,
+  apiStudentKey: string
+): string {
+  if (photoUrl) {
+    if (
+      photoUrl.startsWith("data:") ||
+      photoUrl.startsWith("blob:") ||
+      photoUrl.startsWith("http://") ||
+      photoUrl.startsWith("https://") ||
+      photoUrl.startsWith("/api/backend")
+    ) {
+      return photoUrl;
+    }
+    return `/api/backend${photoUrl.replace(/^\/api/, "")}`;
+  }
+  return `/api/backend/v1/students/${encodeURIComponent(apiStudentKey)}/photo`;
+}
 
 export function StudentIdCardGenerator({
   studentId,
+  studentUuid,
   name,
   batch,
   contactNumber,
@@ -40,27 +61,19 @@ export function StudentIdCardGenerator({
   allowPhotoUpload = false,
   onPhotoUploaded,
 }: StudentIdCardGeneratorProps) {
+  const apiStudentKey = (studentUuid || studentId || "").trim();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [isUploading, setIsUploading] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
-  const [activePhotoSrc, setActivePhotoSrc] = useState<string>(
-    photoUrl
-      ? `/api/backend${photoUrl.replace(/^\/api/, "")}`
-      : `/api/backend/v1/students/${encodeURIComponent(studentId)}/photo`
+  const [activePhotoSrc, setActivePhotoSrc] = useState<string>(() =>
+    resolvePhotoSrc(photoUrl, apiStudentKey)
   );
   const { toast } = useToast();
 
   useEffect(() => {
-    if (photoUrl) {
-      setActivePhotoSrc(`/api/backend${photoUrl.replace(/^\/api/, "")}`);
-    } else if (studentId) {
-      setActivePhotoSrc(
-        `/api/backend/v1/students/${encodeURIComponent(studentId)}/photo`
-      );
-    }
-  }, [photoUrl, studentId]);
+    setActivePhotoSrc(resolvePhotoSrc(photoUrl, apiStudentKey));
+  }, [photoUrl, apiStudentKey]);
 
   // Draw dynamic ID Card onto HTML5 Canvas whenever student data or photo changes
   useEffect(() => {
@@ -314,11 +327,11 @@ export function StudentIdCardGenerator({
   ]);
 
   const uploadPhotoFile = async (file: File) => {
-    if (!["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type.toLowerCase()) && !file.type.startsWith("image/")) {
+    if (file.type && !file.type.startsWith("image/")) {
       toast({
         type: "error",
         title: "Invalid Image Format",
-        description: "Please select or capture a PNG or JPEG photograph.",
+        description: "Please select or capture a PNG, JPEG, or WebP photograph.",
       });
       return;
     }
@@ -327,34 +340,69 @@ export function StudentIdCardGenerator({
       toast({
         type: "error",
         title: "File Too Large",
-        description: "Profile photograph must be 2 MB or smaller.",
+        description: "Profile photograph must be 10 MB or smaller.",
+      });
+      return;
+    }
+
+    if (!apiStudentKey) {
+      toast({
+        type: "error",
+        title: "Missing Student Reference",
+        description: "Unable to identify student record for photo upload.",
       });
       return;
     }
 
     setIsUploading(true);
+    const localPreviewUrl = URL.createObjectURL(file);
     try {
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", file, file.name || "student-photo.jpg");
 
       const res = await fetch(
-        `/api/backend/v1/students/${encodeURIComponent(studentId)}/photo`,
+        `/api/backend/v1/students/${encodeURIComponent(apiStudentKey)}/photo`,
         {
           method: "POST",
           body: formData,
         }
       );
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json?.error?.message || "Failed to upload photograph.");
+
+      let json: {
+        success?: boolean;
+        data?: { photo_url?: string };
+        error?: { message?: string };
+      } | null = null;
+      try {
+        json = await res.json();
+      } catch {
+        json = null;
       }
 
-      const newPhotoPath =
+      if (!res.ok || !json?.success) {
+        throw new Error(
+          json?.error?.message ||
+            (res.status === 413
+              ? "Image was too large for the server. Please try again with a smaller photo."
+              : `Failed to upload photograph (HTTP ${res.status}).`)
+        );
+      }
+
+      const rawReturnedUrl =
         json.data?.photo_url ||
-        `/api/v1/students/${encodeURIComponent(studentId)}/photo?v=${Date.now()}`;
-      const proxiedUrl = `/api/backend${newPhotoPath.replace(/^\/api/, "")}`;
-      setActivePhotoSrc(proxiedUrl);
-      onPhotoUploaded?.(newPhotoPath);
+        `/api/v1/students/${encodeURIComponent(apiStudentKey)}/photo?v=${Date.now()}`;
+      const cacheBustedPath = rawReturnedUrl.includes("?")
+        ? `${rawReturnedUrl}&t=${Date.now()}`
+        : `${rawReturnedUrl}?v=${Date.now()}`;
+
+      // Show instant local preview, then swap to persisted backend URL
+      setActivePhotoSrc(localPreviewUrl);
+      setTimeout(() => {
+        setActivePhotoSrc(resolvePhotoSrc(cacheBustedPath, apiStudentKey));
+        URL.revokeObjectURL(localPreviewUrl);
+      }, 400);
+
+      onPhotoUploaded?.(cacheBustedPath);
 
       toast({
         type: "success",
@@ -362,6 +410,7 @@ export function StudentIdCardGenerator({
         description: "Student photograph updated on official ID card.",
       });
     } catch (err) {
+      URL.revokeObjectURL(localPreviewUrl);
       toast({
         type: "error",
         title: "Upload Failed",
@@ -394,7 +443,7 @@ export function StudentIdCardGenerator({
     setIsDownloadingPdf(true);
     try {
       const res = await fetch(
-        `/api/backend/v1/students/${encodeURIComponent(studentId)}/id-card.pdf`
+        `/api/backend/v1/students/${encodeURIComponent(apiStudentKey)}/id-card.pdf`
       );
       if (!res.ok) {
         throw new Error("Could not generate PDF ID card.");

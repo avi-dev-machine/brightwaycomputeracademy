@@ -35,8 +35,16 @@ from app.core.security import CurrentUser
 from app.integrations.storage import StorageProvider
 from app.utils.pagination import Page, PageParams
 
-MAX_PHOTO_BYTES = 2 * 1024 * 1024  # 2 MB strict limit
-ALLOWED_IMAGE_MIMES = {"image/jpeg", "image/jpg", "image/png"}
+MAX_PHOTO_BYTES = 8 * 1024 * 1024  # 8 MB upload ceiling (normalized to ~60KB JPEG)
+ALLOWED_IMAGE_MIMES = {
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    "image/bmp",
+    "application/octet-stream",
+}
 
 
 def _try_uuid(val: str | UUID) -> UUID | None:
@@ -52,16 +60,11 @@ def _validate_and_normalize_photo(raw: bytes, content_type: str | None) -> bytes
     if not raw:
         raise ValidationError("Uploaded photo file is empty.")
     if len(raw) > MAX_PHOTO_BYTES:
-        raise ValidationError("Photo exceeds the maximum allowed size of 2 MB.")
-    if content_type and content_type.lower() not in ALLOWED_IMAGE_MIMES:
-        raise ValidationError("Only PNG and JPEG images are allowed.")
-
-    is_jpeg = raw[:3] == b"\xff\xd8\xff"
-    is_png = raw[:8] == b"\x89PNG\r\n\x1a\n"
-    if not (is_jpeg or is_png):
-        raise ValidationError(
-            "Invalid image file signature. Upload a valid PNG or JPEG photo."
-        )
+        raise ValidationError("Photo exceeds the maximum allowed size of 8 MB.")
+    if content_type:
+        base_mime = content_type.split(";", 1)[0].strip().lower()
+        if base_mime and not base_mime.startswith("image/") and base_mime not in ALLOWED_IMAGE_MIMES:
+            raise ValidationError("Only PNG, JPEG, or WebP images are allowed.")
 
     try:
         with Image.open(io.BytesIO(raw)) as img:
@@ -69,12 +72,22 @@ def _validate_and_normalize_photo(raw: bytes, content_type: str | None) -> bytes
             rgb = img_oriented.convert("RGB")
             fitted = ImageOps.fit(rgb, (600, 720), method=Image.Resampling.LANCZOS)
             out = io.BytesIO()
-            fitted.save(out, format="JPEG", quality=90, optimize=True)
+            fitted.save(out, format="JPEG", quality=88, optimize=True)
             return out.getvalue()
     except Exception as exc:
         raise ValidationError(
             "Uploaded file could not be decoded as a valid image."
         ) from exc
+
+
+def _normalize_data_url_photo(data_url: str, ref_id: str) -> tuple[str, str]:
+    """Decode a data:image/... URI, normalize to compact JPEG base64, and return (photo_url, photo_b64)."""
+    header, b64_part = data_url.split(",", 1)
+    mime = header[5:].split(";", 1)[0] if header.startswith("data:") else "image/jpeg"
+    raw = base64.b64decode(b64_part)
+    normalized_jpeg = _validate_and_normalize_photo(raw, mime)
+    b64_jpeg = base64.b64encode(normalized_jpeg).decode("ascii")
+    return f"/api/v1/students/{ref_id}/photo?v={int(time.time())}", b64_jpeg
 
 
 def _render_fallback_avatar(name: str, student_id: str) -> bytes:
@@ -983,11 +996,6 @@ class StudentService:
             if "active" in payload and payload["active"] is not None
             else (str(payload.get("status", "ACTIVE")).upper() != "INACTIVE")
         )
-        photo_url = payload.get("photo_data_url") or payload.get("photo_url")
-        photo_b64 = None
-        if isinstance(photo_url, str) and photo_url.startswith("data:image/") and "," in photo_url:
-            photo_b64 = photo_url.split(",", 1)[1]
-
         if student_id:
             dup = self._db["students"].find_one({"student_id": student_id})
             if dup:
@@ -996,6 +1004,11 @@ class StudentService:
                 )
 
         new_uuid = str(uuid4())
+        ref_id = student_id or new_uuid
+        photo_url = payload.get("photo_data_url") or payload.get("photo_url")
+        photo_b64 = None
+        if isinstance(photo_url, str) and photo_url.startswith("data:image/") and "," in photo_url:
+            photo_url, photo_b64 = _normalize_data_url_photo(photo_url, ref_id)
         doc = {
             "id": new_uuid,
             "name": name,
@@ -1137,9 +1150,11 @@ class StudentService:
         if payload.get("photo_data_url") or payload.get("photo_url"):
             incoming_photo = str(payload.get("photo_data_url") or payload.get("photo_url") or "").strip()
             if incoming_photo:
-                photo_url = incoming_photo
                 if incoming_photo.startswith("data:image/") and "," in incoming_photo:
-                    photo_b64 = incoming_photo.split(",", 1)[1]
+                    ref_id = new_student_id or str(existing["id"])
+                    photo_url, photo_b64 = _normalize_data_url_photo(incoming_photo, ref_id)
+                else:
+                    photo_url = incoming_photo
 
         existing_pwd = existing.get("password") or ""
         if "password" in payload and str(payload.get("password") or "").strip():
@@ -1279,12 +1294,16 @@ class StudentService:
         storage_key = f"{safe_code}.jpg"
 
         if self._storage is not None:
-            self._storage.put(
-                bucket="student-photos",
-                key=storage_key,
-                data=normalized_jpeg,
-                content_type="image/jpeg",
-            )
+            try:
+                self._storage.put(
+                    bucket="student-photos",
+                    key=storage_key,
+                    data=normalized_jpeg,
+                    content_type="image/jpeg",
+                )
+            except Exception:
+                # MongoDB Atlas `photo_b64` is the primary durable store; never fail upload on local disk issues
+                pass
 
         b64_jpeg = base64.b64encode(normalized_jpeg).decode("ascii")
         photo_url = f"/api/v1/students/{ref_id}/photo?v={int(time.time())}"
